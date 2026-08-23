@@ -45,14 +45,18 @@ const styles = StyleSheet.create({
   scroll: {
     marginBottom: spacing.md,
     flexGrow: 0,
+    flexShrink: 0,
   },
   row: {
     gap: spacing.sm,
     paddingRight: spacing.md,
+    alignItems: 'center',
   },
   chip: {
     paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: radius.md,
     backgroundColor: colors.glass,
     borderWidth: 1,
@@ -66,6 +70,7 @@ const styles = StyleSheet.create({
   chipText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
+    lineHeight: 20,
     color: colors.inkSoft,
   },
   chipTextActive: {

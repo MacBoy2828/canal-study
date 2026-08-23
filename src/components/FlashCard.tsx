@@ -14,6 +14,10 @@ type Props = {
   onChoose?: (option: string) => void;
 };
 
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+}
+
 function ExampleLine({ text }: { text: string }) {
   if (!text) return null;
   return <Text style={styles.example}>{text}</Text>;
@@ -28,11 +32,17 @@ export function FlashCardFace({
   onChoose,
 }: Props) {
   const isChoice = prompt.format === 'choice' && !!prompt.options?.length;
-  const showAnswer = revealed && (!isChoice || !!pickedOption);
+  const choiceResolved = isChoice && revealed && !!pickedOption;
+  const pickedCorrect =
+    choiceResolved && pickedOption
+      ? sameText(pickedOption, prompt.answer)
+      : false;
 
   return (
     <PressableScale
-      onPress={showAnswer || (isChoice && !revealed) ? undefined : onReveal}
+      onPress={
+        revealed || isChoice ? undefined : onReveal
+      }
       style={styles.pressable}
       accessibilityLabel={
         isChoice && !revealed
@@ -53,25 +63,66 @@ export function FlashCardFace({
           </View>
         </View>
 
-        {isChoice && !revealed ? (
+        {isChoice ? (
           <Animated.View
             key="choice"
             entering={FadeIn.duration(motion.snappy)}
             style={styles.face}
           >
             <Text style={styles.promptChoice}>{prompt.prompt}</Text>
+            {choiceResolved ? (
+              <Text
+                style={[
+                  styles.resultLabel,
+                  pickedCorrect ? styles.resultCorrect : styles.resultWrong,
+                ]}
+              >
+                {pickedCorrect ? 'Correct' : 'Incorrect'}
+              </Text>
+            ) : (
+              <Text style={styles.hint}>Pick the matching word</Text>
+            )}
             <View style={styles.options}>
-              {prompt.options!.map((option) => (
-                <PressableScale
-                  key={option}
-                  onPress={() => onChoose?.(option)}
-                  style={styles.option}
-                  accessibilityLabel={`Answer ${option}`}
-                >
-                  <Text style={styles.optionText}>{option}</Text>
-                </PressableScale>
-              ))}
+              {prompt.options!.map((option) => {
+                const isCorrectOption = sameText(option, prompt.answer);
+                const isPicked =
+                  !!pickedOption && sameText(option, pickedOption);
+                const showFeedback = choiceResolved;
+                const optionStyle = [
+                  styles.option,
+                  showFeedback && isCorrectOption && styles.optionCorrect,
+                  showFeedback &&
+                    isPicked &&
+                    !isCorrectOption &&
+                    styles.optionWrong,
+                ];
+                const textStyle = [
+                  styles.optionText,
+                  showFeedback && isCorrectOption && styles.optionTextCorrect,
+                  showFeedback &&
+                    isPicked &&
+                    !isCorrectOption &&
+                    styles.optionTextWrong,
+                ];
+
+                return (
+                  <PressableScale
+                    key={option}
+                    onPress={
+                      revealed ? undefined : () => onChoose?.(option)
+                    }
+                    style={optionStyle}
+                    accessibilityLabel={`Answer ${option}`}
+                  >
+                    <Text style={textStyle}>{option}</Text>
+                  </PressableScale>
+                );
+              })}
             </View>
+            {choiceResolved ? <ExampleLine text={prompt.example} /> : null}
+            {choiceResolved ? (
+              <Text style={styles.hint}>Tap Continue for the next card</Text>
+            ) : null}
           </Animated.View>
         ) : !revealed ? (
           <Animated.View
@@ -94,9 +145,7 @@ export function FlashCardFace({
             <Text style={styles.answer}>{prompt.answer}</Text>
             <ExampleLine text={prompt.example} />
             <Text style={styles.hint}>
-              {isChoice
-                ? 'Tap Continue when you are ready'
-                : 'Swipe right if correct · left if wrong'}
+              Swipe right if correct · left if wrong
             </Text>
           </Animated.View>
         )}
@@ -216,6 +265,17 @@ const styles = StyleSheet.create({
     color: colors.slate,
     textAlign: 'center',
   },
+  resultLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  resultCorrect: {
+    color: colors.correct,
+  },
+  resultWrong: {
+    color: colors.wrong,
+  },
   options: {
     width: '100%',
     gap: spacing.sm,
@@ -231,6 +291,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     alignItems: 'center',
   },
+  optionCorrect: {
+    backgroundColor: colors.correctSoft,
+    borderColor: colors.correct,
+  },
+  optionWrong: {
+    backgroundColor: colors.wrongSoft,
+    borderColor: colors.wrong,
+  },
   optionText: {
     width: '100%',
     fontFamily: fonts.cardMedium,
@@ -238,5 +306,13 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: colors.ink,
     textAlign: 'center',
+  },
+  optionTextCorrect: {
+    color: colors.correct,
+    fontFamily: fonts.cardSemi,
+  },
+  optionTextWrong: {
+    color: colors.wrong,
+    fontFamily: fonts.cardSemi,
   },
 });

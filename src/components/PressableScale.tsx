@@ -50,7 +50,9 @@ export function PressableScale({
 
 const styles = StyleSheet.create({
   fill: {
-    width: '100%',
+    // Stretch to the pressable width without percentage sizing, which can
+    // under-measure height inside horizontal ScrollViews (e.g. deck chips).
+    alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
   },

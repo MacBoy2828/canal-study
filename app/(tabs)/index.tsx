@@ -79,7 +79,11 @@ export default function StudyScreen() {
         subtitle={
           isChoice
             ? revealed
-              ? 'Tap Continue for the next card'
+              ? pickedOption &&
+                pickedOption.trim().toLocaleLowerCase() ===
+                  current.answer.trim().toLocaleLowerCase()
+                ? 'Correct · tap Continue'
+                : 'Incorrect · tap Continue'
               : 'Choose the matching word'
             : 'Tap to reveal · swipe to grade'
         }

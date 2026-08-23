@@ -177,6 +177,7 @@ export function useStudySession() {
     const correct =
       pickedOption.trim().toLocaleLowerCase() ===
       current.answer.trim().toLocaleLowerCase();
+    // Wrong picks must grade as incorrect so timesCorrect does not rise.
     await grade(correct);
   }, [current, grade, pickedOption]);
 
