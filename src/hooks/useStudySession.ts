@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as cardsDb from '@/src/db/cards';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
+import { selectNextCard } from '@/src/study/selectNextCard';
 
 export type StudyFormat = 'flashcard' | 'choice';
 
@@ -20,10 +21,6 @@ export type StudyPrompt = {
   /** Shuffled options for multiple-choice prompts. */
   options?: string[];
 };
-
-function pickRandom<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)];
-}
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -108,6 +105,7 @@ export function useStudySession() {
   const [revealed, setRevealed] = useState(false);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const recentCardIdsRef = useRef<string[]>([]);
 
   const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
     if (!deck || cards.length === 0) {
@@ -116,7 +114,17 @@ export function useStudySession() {
       setPickedOption(null);
       return;
     }
-    const card = pickRandom(cards);
+    const card = selectNextCard(cards, recentCardIdsRef.current);
+    if (!card) {
+      setCurrent(null);
+      setRevealed(false);
+      setPickedOption(null);
+      return;
+    }
+    recentCardIdsRef.current = [
+      ...recentCardIdsRef.current,
+      card.id,
+    ].slice(-8);
     const mode: StudyMode =
       Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
     setCurrent(buildPrompt(card, mode, deck, cards));
@@ -148,6 +156,7 @@ export function useStudySession() {
   );
 
   useEffect(() => {
+    recentCardIdsRef.current = [];
     void refresh();
   }, [activeDeck?.id, refresh]);
 
