@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
+import { DirectionalText } from '@/src/components/DirectionalText';
 import { PressableScale } from '@/src/components/PressableScale';
 import type { StudyPrompt } from '@/src/hooks/useStudySession';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
@@ -18,9 +19,24 @@ function sameText(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 }
 
-function ExampleLine({ text }: { text: string }) {
+function ExampleLine({
+  text,
+  language,
+}: {
+  text: string;
+  language?: string | null;
+}) {
   if (!text) return null;
-  return <Text style={styles.example}>{text}</Text>;
+  return (
+    <DirectionalText
+      style={styles.example}
+      language={language}
+      align="center"
+      rich
+    >
+      {text}
+    </DirectionalText>
+  );
 }
 
 export function FlashCardFace({
@@ -69,7 +85,13 @@ export function FlashCardFace({
             entering={FadeIn.duration(motion.snappy)}
             style={styles.face}
           >
-            <Text style={styles.promptChoice}>{prompt.prompt}</Text>
+            <DirectionalText
+              style={styles.promptChoice}
+              language={prompt.promptLabel}
+              align="center"
+            >
+              {prompt.prompt}
+            </DirectionalText>
             {choiceResolved ? (
               <Text
                 style={[
@@ -114,12 +136,23 @@ export function FlashCardFace({
                     style={optionStyle}
                     accessibilityLabel={`Answer ${option}`}
                   >
-                    <Text style={textStyle}>{option}</Text>
+                    <DirectionalText
+                      style={textStyle}
+                      language={prompt.answerLabel}
+                      align="center"
+                    >
+                      {option}
+                    </DirectionalText>
                   </PressableScale>
                 );
               })}
             </View>
-            {choiceResolved ? <ExampleLine text={prompt.example} /> : null}
+            {choiceResolved ? (
+              <ExampleLine
+                text={prompt.example}
+                language={prompt.answerLabel}
+              />
+            ) : null}
             {choiceResolved ? (
               <Text style={styles.hint}>Tap Continue for the next card</Text>
             ) : null}
@@ -131,7 +164,13 @@ export function FlashCardFace({
             exiting={FadeOut.duration(100)}
             style={styles.face}
           >
-            <Text style={styles.prompt}>{prompt.prompt}</Text>
+            <DirectionalText
+              style={styles.prompt}
+              language={prompt.promptLabel}
+              align="center"
+            >
+              {prompt.prompt}
+            </DirectionalText>
             <Text style={styles.hint}>Tap to reveal</Text>
           </Animated.View>
         ) : (
@@ -140,10 +179,25 @@ export function FlashCardFace({
             entering={FadeIn.duration(motion.snappy)}
             style={styles.face}
           >
-            <Text style={styles.promptSmall}>{prompt.prompt}</Text>
+            <DirectionalText
+              style={styles.promptSmall}
+              language={prompt.promptLabel}
+              align="center"
+            >
+              {prompt.prompt}
+            </DirectionalText>
             <View style={styles.divider} />
-            <Text style={styles.answer}>{prompt.answer}</Text>
-            <ExampleLine text={prompt.example} />
+            <DirectionalText
+              style={styles.answer}
+              language={prompt.answerLabel}
+              align="center"
+            >
+              {prompt.answer}
+            </DirectionalText>
+            <ExampleLine
+              text={prompt.example}
+              language={prompt.answerLabel}
+            />
             <Text style={styles.hint}>
               Swipe right if correct · left if wrong
             </Text>
@@ -215,7 +269,6 @@ const styles = StyleSheet.create({
     lineHeight: 46,
     letterSpacing: 0.2,
     color: colors.ink,
-    textAlign: 'center',
   },
   promptChoice: {
     width: '100%',
@@ -224,7 +277,6 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     letterSpacing: 0.1,
     color: colors.ink,
-    textAlign: 'center',
   },
   promptSmall: {
     width: '100%',
@@ -232,7 +284,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
     color: colors.slate,
-    textAlign: 'center',
   },
   divider: {
     width: 36,
@@ -247,7 +298,6 @@ const styles = StyleSheet.create({
     lineHeight: 44,
     letterSpacing: 0.2,
     color: colors.ink,
-    textAlign: 'center',
   },
   example: {
     width: '100%',
@@ -256,7 +306,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontStyle: 'italic',
     color: colors.slate,
-    textAlign: 'center',
     paddingHorizontal: spacing.sm,
   },
   hint: {
@@ -305,7 +354,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
     color: colors.ink,
-    textAlign: 'center',
   },
   optionTextCorrect: {
     color: colors.correct,

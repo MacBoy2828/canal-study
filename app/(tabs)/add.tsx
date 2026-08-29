@@ -15,11 +15,13 @@ import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { PressableScale } from '@/src/components/PressableScale';
+import { RichTextToolbar } from '@/src/components/RichTextToolbar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Toast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
+import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
 import { colors, fonts, radius, spacing } from '@/src/theme';
 
 export default function AddScreen() {
@@ -128,7 +130,10 @@ export default function AddScreen() {
             onChangeText={setSourceText}
             placeholder={`Word in ${activeDeck.sourceLanguage}`}
             placeholderTextColor={colors.tabInactive}
-            style={styles.input}
+            style={[
+              styles.input,
+              directionalTextStyle(sourceText, activeDeck.sourceLanguage),
+            ]}
             autoCapitalize="sentences"
             returnKeyType="next"
             blurOnSubmit={false}
@@ -141,7 +146,13 @@ export default function AddScreen() {
             onChangeText={setDestinationText}
             placeholder={`Word in ${activeDeck.destinationLanguage}`}
             placeholderTextColor={colors.tabInactive}
-            style={styles.input}
+            style={[
+              styles.input,
+              directionalTextStyle(
+                destinationText,
+                activeDeck.destinationLanguage
+              ),
+            ]}
             autoCapitalize="sentences"
             returnKeyType="next"
             blurOnSubmit={false}
@@ -153,13 +164,24 @@ export default function AddScreen() {
             }}
           />
           <Text style={styles.label}>Example (optional)</Text>
+          <RichTextToolbar value={exampleText} onChange={setExampleText} />
           <TextInput
             ref={exampleRef}
             value={exampleText}
             onChangeText={setExampleText}
             placeholder="A sentence using the word"
             placeholderTextColor={colors.tabInactive}
-            style={[styles.input, styles.exampleInput]}
+            style={[
+              styles.input,
+              styles.exampleInput,
+              directionalTextStyle(
+                exampleText,
+                isRtlLanguage(activeDeck.destinationLanguage) ||
+                  isRtlLanguage(activeDeck.sourceLanguage)
+                  ? activeDeck.destinationLanguage
+                  : undefined
+              ),
+            ]}
             autoCapitalize="sentences"
             multiline
             blurOnSubmit={false}

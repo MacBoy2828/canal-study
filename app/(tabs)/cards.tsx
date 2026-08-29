@@ -18,21 +18,27 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
+import { RichTextToolbar } from '@/src/components/RichTextToolbar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { deckLabel } from '@/src/db/decks';
 import type { Flashcard } from '@/src/db/types';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
+import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
+import { stripRichMarkup } from '@/src/text/parseRichText';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
 
 function matchesQuery(card: Flashcard, query: string): boolean {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return true;
+  const examplePlain = stripRichMarkup(card.exampleText).toLocaleLowerCase();
   return (
     card.sourceText.toLocaleLowerCase().includes(q) ||
     card.destinationText.toLocaleLowerCase().includes(q) ||
-    card.exampleText.toLocaleLowerCase().includes(q)
+    card.exampleText.toLocaleLowerCase().includes(q) ||
+    examplePlain.includes(q)
   );
 }
 
@@ -140,14 +146,31 @@ export default function CardsScreen() {
                   style={styles.row}
                 >
                   <Pressable style={styles.main} onPress={() => openEdit(item)}>
-                    <Text style={styles.source}>{item.sourceText}</Text>
-                    <Text style={styles.destination}>
+                    <DirectionalText
+                      style={styles.source}
+                      language={activeDeck.sourceLanguage}
+                    >
+                      {item.sourceText}
+                    </DirectionalText>
+                    <DirectionalText
+                      style={styles.destination}
+                      language={activeDeck.destinationLanguage}
+                    >
                       {item.destinationText}
-                    </Text>
+                    </DirectionalText>
                     {item.exampleText ? (
-                      <Text style={styles.example} numberOfLines={2}>
+                      <DirectionalText
+                        style={styles.example}
+                        language={
+                          isRtlLanguage(activeDeck.destinationLanguage)
+                            ? activeDeck.destinationLanguage
+                            : activeDeck.sourceLanguage
+                        }
+                        rich
+                        numberOfLines={2}
+                      >
                         {item.exampleText}
-                      </Text>
+                      </DirectionalText>
                     ) : null}
                     <Text style={styles.meta}>
                       Shown {item.timesShown} / {displayLimit} · Correct{' '}
@@ -198,7 +221,10 @@ export default function CardsScreen() {
               <TextInput
                 value={sourceText}
                 onChangeText={setSourceText}
-                style={styles.input}
+                style={[
+                  styles.input,
+                  directionalTextStyle(sourceText, activeDeck.sourceLanguage),
+                ]}
                 placeholder={activeDeck.sourceLanguage}
                 placeholderTextColor={colors.tabInactive}
                 autoCapitalize="sentences"
@@ -210,16 +236,33 @@ export default function CardsScreen() {
               <TextInput
                 value={destinationText}
                 onChangeText={setDestinationText}
-                style={styles.input}
+                style={[
+                  styles.input,
+                  directionalTextStyle(
+                    destinationText,
+                    activeDeck.destinationLanguage
+                  ),
+                ]}
                 placeholder={activeDeck.destinationLanguage}
                 placeholderTextColor={colors.tabInactive}
                 autoCapitalize="sentences"
               />
               <Text style={styles.modalLabel}>Example (optional)</Text>
+              <RichTextToolbar value={exampleText} onChange={setExampleText} />
               <TextInput
                 value={exampleText}
                 onChangeText={setExampleText}
-                style={[styles.input, styles.exampleInput]}
+                style={[
+                  styles.input,
+                  styles.exampleInput,
+                  directionalTextStyle(
+                    exampleText,
+                    isRtlLanguage(activeDeck.destinationLanguage) ||
+                      isRtlLanguage(activeDeck.sourceLanguage)
+                      ? activeDeck.destinationLanguage
+                      : undefined
+                  ),
+                ]}
                 placeholder="A sentence using the word"
                 placeholderTextColor={colors.tabInactive}
                 multiline

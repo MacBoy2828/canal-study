@@ -10,12 +10,14 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { deckLabel } from '@/src/db/decks';
 import { useArchivedCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
+import { isRtlLanguage } from '@/src/i18n/rtl';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
 
 export default function ArchiveScreen() {
@@ -65,12 +67,31 @@ export default function ArchiveScreen() {
               style={styles.row}
             >
               <View style={styles.main}>
-                <Text style={styles.source}>{item.sourceText}</Text>
-                <Text style={styles.destination}>{item.destinationText}</Text>
+                <DirectionalText
+                  style={styles.source}
+                  language={activeDeck.sourceLanguage}
+                >
+                  {item.sourceText}
+                </DirectionalText>
+                <DirectionalText
+                  style={styles.destination}
+                  language={activeDeck.destinationLanguage}
+                >
+                  {item.destinationText}
+                </DirectionalText>
                 {item.exampleText ? (
-                  <Text style={styles.example} numberOfLines={2}>
+                  <DirectionalText
+                    style={styles.example}
+                    language={
+                      isRtlLanguage(activeDeck.destinationLanguage)
+                        ? activeDeck.destinationLanguage
+                        : activeDeck.sourceLanguage
+                    }
+                    rich
+                    numberOfLines={2}
+                  >
                     {item.exampleText}
-                  </Text>
+                  </DirectionalText>
                 ) : null}
                 <Text style={styles.meta}>
                   Finished at {item.timesShown} shows · {item.timesCorrect}{' '}
