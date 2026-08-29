@@ -1,10 +1,18 @@
 import { colors } from '@/src/theme';
 
+export type TextDirection = 'ltr' | 'rtl';
+
 export type RichSpan = {
   text: string;
   bold?: boolean;
   italic?: boolean;
   color?: string;
+  dir?: TextDirection;
+};
+
+export type RichLine = {
+  direction: TextDirection;
+  spans: RichSpan[];
 };
 
 const NAMED_COLORS: Record<string, string> = {
@@ -20,10 +28,13 @@ const NAMED_COLORS: Record<string, string> = {
 };
 
 const TOKEN =
-  /(\*\*|__|\*|_|\{(?:#[0-9A-Fa-f]{3,8}|[a-zA-Z]+)\}|\{\/\})/g;
+  /(\*\*|__|\*|_|\{ltr\}|\{rtl\}|\{(?:#[0-9A-Fa-f]{3,8}|[a-zA-Z]+)\}|\{\/\})/g;
+
+const RTL_SCRIPT =
+  /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const LTR_SCRIPT = /[A-Za-z\u00C0-\u024F]/;
 
 function resolveColor(token: string): string | null {
-  // token is like "{orange}" or "{#E85A3A}"
   const raw = token.slice(1, -1);
   if (raw.startsWith('#')) {
     if (/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/.test(raw)) {
@@ -35,10 +46,10 @@ function resolveColor(token: string): string | null {
 }
 
 /**
- * Lightweight markup for the example / extra description field:
- * - **bold** or __bold__
- * - *italic* or _italic_
- * - {orange}colored{/} or {#E85A3A}colored{/}
+ * Inline markup:
+ * - **bold** / *italic*
+ * - {orange}color{/} or {#E85A3A}…{/}
+ * - {ltr}…{/} and {rtl}…{/} force direction for a span
  */
 export function parseRichText(input: string): RichSpan[] {
   if (!input) return [];
@@ -47,6 +58,8 @@ export function parseRichText(input: string): RichSpan[] {
   let bold = false;
   let italic = false;
   let color: string | undefined;
+  let dir: TextDirection | undefined;
+  const closable: Array<'color' | 'dir'> = [];
   let lastIndex = 0;
 
   const pushText = (value: string) => {
@@ -56,12 +69,13 @@ export function parseRichText(input: string): RichSpan[] {
       prev &&
       prev.bold === bold &&
       prev.italic === italic &&
-      prev.color === color
+      prev.color === color &&
+      prev.dir === dir
     ) {
       prev.text += value;
       return;
     }
-    spans.push({ text: value, bold, italic, color });
+    spans.push({ text: value, bold, italic, color, dir });
   };
 
   let match: RegExpExecArray | null;
@@ -80,14 +94,27 @@ export function parseRichText(input: string): RichSpan[] {
       italic = !italic;
       continue;
     }
+    if (token === '{ltr}') {
+      dir = 'ltr';
+      closable.push('dir');
+      continue;
+    }
+    if (token === '{rtl}') {
+      dir = 'rtl';
+      closable.push('dir');
+      continue;
+    }
     if (token === '{/}') {
-      color = undefined;
+      const kind = closable.pop();
+      if (kind === 'color') color = undefined;
+      else if (kind === 'dir') dir = undefined;
       continue;
     }
     if (token.startsWith('{') && token.endsWith('}')) {
       const next = resolveColor(token);
       if (next) {
         color = next;
+        closable.push('color');
       } else {
         pushText(token);
       }
@@ -98,7 +125,41 @@ export function parseRichText(input: string): RichSpan[] {
   return spans.length > 0 ? spans : [{ text: input }];
 }
 
-/** Plain text for search / previews (markers removed). */
+function detectLineDirection(
+  plain: string,
+  spans: RichSpan[],
+  languageIsRtl?: boolean
+): TextDirection {
+  const forced = spans.map((s) => s.dir).find(Boolean);
+  if (forced) return forced;
+
+  const hasRtl = RTL_SCRIPT.test(plain);
+  const hasLtr = LTR_SCRIPT.test(plain);
+  if (hasRtl && !hasLtr) return 'rtl';
+  if (hasLtr && !hasRtl) return 'ltr';
+  if (hasRtl) return 'rtl';
+  return languageIsRtl ? 'rtl' : 'ltr';
+}
+
+/**
+ * Each newline is its own line with its own direction (auto from script,
+ * or forced by {ltr}/{rtl} markers).
+ */
+export function parseRichLines(
+  input: string,
+  languageIsRtl = false
+): RichLine[] {
+  const rawLines = input.length === 0 ? [''] : input.split('\n');
+  return rawLines.map((line) => {
+    const spans = parseRichText(line);
+    const plain = spans.map((s) => s.text).join('');
+    return {
+      direction: detectLineDirection(plain, spans, languageIsRtl),
+      spans,
+    };
+  });
+}
+
 export function stripRichMarkup(input: string): string {
   return parseRichText(input)
     .map((span) => span.text)
@@ -113,14 +174,36 @@ export const RICH_COLOR_PRESETS = [
   { key: 'purple', label: 'Purple', value: '#6B4C9A' },
 ] as const;
 
-export function wrapRichMarkup(
-  text: string,
-  kind: 'bold' | 'italic' | `color:${string}`
-): string {
-  const trimmed = text.trim();
-  const target = trimmed || 'text';
-  if (kind === 'bold') return `**${target}**`;
-  if (kind === 'italic') return `*${target}*`;
+export type RichFormatKind =
+  | 'bold'
+  | 'italic'
+  | 'ltr'
+  | 'rtl'
+  | `color:${string}`;
+
+/** Wrap an exact selection (preserves spaces). */
+export function wrapSelection(selected: string, kind: RichFormatKind): string {
+  if (kind === 'bold') return `**${selected}**`;
+  if (kind === 'italic') return `*${selected}*`;
+  if (kind === 'ltr') return `{ltr}${selected}{/}`;
+  if (kind === 'rtl') return `{rtl}${selected}{/}`;
   const colorKey = kind.slice('color:'.length);
-  return `{${colorKey}}${target}{/}`;
+  return `{${colorKey}}${selected}{/}`;
+}
+
+export function applyFormatToSelection(
+  value: string,
+  start: number,
+  end: number,
+  kind: RichFormatKind
+): { next: string; cursor: number } {
+  const from = Math.min(start, end);
+  const to = Math.max(start, end);
+  if (from === to) {
+    return { next: value, cursor: from };
+  }
+  const selected = value.slice(from, to);
+  const wrapped = wrapSelection(selected, kind);
+  const next = value.slice(0, from) + wrapped + value.slice(to);
+  return { next, cursor: from + wrapped.length };
 }

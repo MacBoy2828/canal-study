@@ -20,7 +20,7 @@ import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
-import { RichTextToolbar } from '@/src/components/RichTextToolbar';
+import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { deckLabel } from '@/src/db/decks';
 import type { Flashcard } from '@/src/db/types';
@@ -248,8 +248,11 @@ export default function CardsScreen() {
                 autoCapitalize="sentences"
               />
               <Text style={styles.modalLabel}>Example (optional)</Text>
-              <RichTextToolbar value={exampleText} onChange={setExampleText} />
-              <TextInput
+              <Text style={styles.hint}>
+                New lines can mix LTR and RTL. Select text and hold ~1s for
+                styles.
+              </Text>
+              <ExampleTextInput
                 value={exampleText}
                 onChangeText={setExampleText}
                 style={[
@@ -401,6 +404,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.slate,
     marginTop: spacing.xs,
+  },
+  hint: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.tabInactive,
   },
   input: {
     backgroundColor: colors.white,

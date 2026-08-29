@@ -14,8 +14,8 @@ import {
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
+import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { PressableScale } from '@/src/components/PressableScale';
-import { RichTextToolbar } from '@/src/components/RichTextToolbar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Toast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
@@ -164,8 +164,11 @@ export default function AddScreen() {
             }}
           />
           <Text style={styles.label}>Example (optional)</Text>
-          <RichTextToolbar value={exampleText} onChange={setExampleText} />
-          <TextInput
+          <Text style={styles.hint}>
+            New lines can mix LTR and RTL. Select text and hold ~1s for bold,
+            italic, color, or force direction.
+          </Text>
+          <ExampleTextInput
             ref={exampleRef}
             value={exampleText}
             onChangeText={setExampleText}
@@ -227,6 +230,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.inkSoft,
     marginTop: spacing.sm,
+  },
+  hint: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.tabInactive,
+    marginBottom: 2,
   },
   input: {
     backgroundColor: colors.white,
