@@ -61,13 +61,13 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
   `);
 
   await ensureSettingsColumns(db);
-  await migrateOrCreateCards(db);
-  await ensureCardsColumns(db);
-
+  // The settings row must exist before the legacy upgrade selects its pair.
   await db.runAsync(
     `INSERT OR IGNORE INTO settings (id, display_limit, active_deck_id) VALUES (1, ?, NULL)`,
     DEFAULT_ARCHIVE_AFTER_CORRECT
   );
+  await migrateOrCreateCards(db);
+  await ensureCardsColumns(db);
 
   await runDataSteps(db);
 }
@@ -140,82 +140,104 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
   }
 }
 
-async function migrateOrCreateCards(db: SQLiteDatabase): Promise<void> {
-  const exists = await tableExists(db, 'cards');
+const CARDS_TABLE_SQL = (name: string) => `
+  CREATE TABLE ${name} (
+    id TEXT PRIMARY KEY NOT NULL,
+    deck_id TEXT NOT NULL,
+    source_text TEXT NOT NULL,
+    destination_text TEXT NOT NULL,
+    example_text TEXT NOT NULL DEFAULT '',
+    times_shown INTEGER NOT NULL DEFAULT 0,
+    times_correct INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (deck_id) REFERENCES decks(id) ON DELETE CASCADE
+  );
+`;
 
-  if (!exists) {
-    await db.execAsync(`
-      CREATE TABLE cards (
-        id TEXT PRIMARY KEY NOT NULL,
-        deck_id TEXT NOT NULL,
-        source_text TEXT NOT NULL,
-        destination_text TEXT NOT NULL,
-        example_text TEXT NOT NULL DEFAULT '',
-        times_shown INTEGER NOT NULL DEFAULT 0,
-        times_correct INTEGER NOT NULL DEFAULT 0,
-        status TEXT NOT NULL DEFAULT 'active',
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL,
-        FOREIGN KEY (deck_id) REFERENCES decks(id) ON DELETE CASCADE
-      );
-    `);
+/**
+ * Creates the cards table, or upgrades the original Dutch-only table
+ * (`dutch`, `meaning` columns) into a "Dutch → English" pair.
+ *
+ * The upgrade runs in one transaction: if the app is killed halfway, the
+ * old table is left as it was and the upgrade runs again next start. An
+ * interrupted upgrade from older app versions (which did not use a
+ * transaction) is recovered, and a table this code does not recognise is
+ * kept under another name instead of being used or deleted.
+ */
+async function migrateOrCreateCards(db: SQLiteDatabase): Promise<void> {
+  const hasCards = await tableExists(db, 'cards');
+  const hasPartial = await tableExists(db, 'cards_migrated');
+
+  if (!hasCards && hasPartial) {
+    // An older version was killed after dropping `cards` but before
+    // renaming the copy: the copy holds every card, so finish the job.
+    await db.execAsync(`ALTER TABLE cards_migrated RENAME TO cards`);
+    return;
+  }
+  if (!hasCards) {
+    await db.execAsync(CARDS_TABLE_SQL('cards'));
     return;
   }
 
   const cols = await columnNames(db, 'cards');
   if (cols.includes('source_text') && cols.includes('deck_id')) {
+    if (hasPartial) await db.execAsync(`DROP TABLE cards_migrated`);
     return;
   }
 
-  if (!cols.includes('dutch')) {
+  if (!cols.includes('dutch') || !cols.includes('meaning')) {
+    // Not a layout this app has ever written. Keep the data under another
+    // name (nothing is deleted) and start with a working table.
+    const keepAs = `cards_unrecognized_${Date.now()}`;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`ALTER TABLE cards RENAME TO ${keepAs}`);
+      await db.execAsync(CARDS_TABLE_SQL('cards'));
+    });
+    console.warn(`Canal Study: kept an unrecognised cards table as ${keepAs}`);
     return;
   }
 
-  const now = Date.now();
-  const deckId = `deck_${now.toString(36)}_legacy`;
+  const legacyColumn = (name: string, fallback: string) =>
+    cols.includes(name) ? name : fallback;
 
-  await db.runAsync(
-    `INSERT INTO decks (id, source_language, destination_language, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?)`,
-    deckId,
-    'Dutch',
-    'English',
-    now,
-    now
-  );
+  await db.withTransactionAsync(async () => {
+    const now = Date.now();
+    const deckId = `deck_${now.toString(36)}_legacy`;
 
-  await db.execAsync(`
-    CREATE TABLE cards_migrated (
-      id TEXT PRIMARY KEY NOT NULL,
-      deck_id TEXT NOT NULL,
-      source_text TEXT NOT NULL,
-      destination_text TEXT NOT NULL,
-      example_text TEXT NOT NULL DEFAULT '',
-      times_shown INTEGER NOT NULL DEFAULT 0,
-      times_correct INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      FOREIGN KEY (deck_id) REFERENCES decks(id) ON DELETE CASCADE
+    // Left over from an earlier attempt that did not finish.
+    if (hasPartial) await db.execAsync(`DROP TABLE cards_migrated`);
+
+    await db.runAsync(
+      `INSERT INTO decks (id, source_language, destination_language, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      deckId,
+      'Dutch',
+      'English',
+      now,
+      now
     );
-
-    INSERT INTO cards_migrated (
-      id, deck_id, source_text, destination_text,
-      times_shown, times_correct, status, created_at, updated_at
-    )
-    SELECT
-      id, '${deckId}', dutch, meaning,
-      times_shown, times_correct, status, created_at, updated_at
-    FROM cards;
-
-    DROP TABLE cards;
-    ALTER TABLE cards_migrated RENAME TO cards;
-  `);
-
-  await db.runAsync(
-    `UPDATE settings SET active_deck_id = ? WHERE id = 1`,
-    deckId
-  );
+    await db.execAsync(CARDS_TABLE_SQL('cards_migrated'));
+    await db.runAsync(
+      `INSERT INTO cards_migrated (
+         id, deck_id, source_text, destination_text,
+         times_shown, times_correct, status, created_at, updated_at
+       )
+       SELECT
+         id, ?, dutch, meaning,
+         ${legacyColumn('times_shown', '0')},
+         ${legacyColumn('times_correct', '0')},
+         ${legacyColumn('status', "'active'")},
+         ${legacyColumn('created_at', String(now))},
+         ${legacyColumn('updated_at', String(now))}
+       FROM cards`,
+      deckId
+    );
+    await db.execAsync(`DROP TABLE cards`);
+    await db.execAsync(`ALTER TABLE cards_migrated RENAME TO cards`);
+    await db.runAsync(`UPDATE settings SET active_deck_id = ? WHERE id = 1`, deckId);
+  });
 }
 
 async function ensureCardsColumns(db: SQLiteDatabase): Promise<void> {
