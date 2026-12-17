@@ -32,10 +32,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - name: Only release from main
+        if: github.ref_name != 'main'
+        run: |
+          echo "::error::Releases must be started from main (this run: ${{ github.ref_name }}). A release from another branch is not part of main's history."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v5
         with:
+          # The branch's latest commit, not the commit the run started on:
+          # a re-run must see the version commit an earlier attempt pushed.
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
+          fetch-tags: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node
@@ -59,8 +69,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Decide what to release
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUMP: ${{ inputs.bump }}
+        # Stops here, before building, if this version was already released.
+        # `shell: bash` adds pipefail, so a failing plan is not hidden by tee.
+        shell: bash
+        run: scripts/release-plan.sh "$BUMP" | tee -a "$GITHUB_OUTPUT"
+
       - name: Bump version
-        if: inputs.bump != 'none'
+        if: steps.plan.outputs.mode == 'new' && inputs.bump != 'none'
         run: node scripts/bump-version.cjs "${{ inputs.bump }}"
 
       - name: Resolve version
@@ -71,7 +91,11 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Resolved v$VERSION (versionCode $CODE)"
+          if [ "v$VERSION" != "${{ steps.plan.outputs.tag }}" ]; then
+            echo "::error::Version v$VERSION does not match the plan (${{ steps.plan.outputs.tag }})."
+            exit 1
+          fi
+          echo "Resolved v$VERSION (versionCode $CODE, mode ${{ steps.plan.outputs.mode }})"
 
       - name: Prebuild Android project
         env:
