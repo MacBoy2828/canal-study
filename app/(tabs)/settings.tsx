@@ -31,6 +31,11 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
 import { Toast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
+import {
+  ARCHIVE_AFTER_CORRECT_MAX,
+  ARCHIVE_AFTER_CORRECT_MIN,
+  parseArchiveAfterCorrectInput,
+} from '@/src/db/settings';
 import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
@@ -94,8 +99,13 @@ export default function SettingsScreen() {
   }, [archiveAfterCorrect]);
 
   const onSaveLimit = async () => {
-    const parsed = Number(limitValue);
-    if (!Number.isFinite(parsed)) return;
+    const parsed = parseArchiveAfterCorrectInput(limitValue);
+    if (parsed === null) {
+      setToast(
+        `Enter a whole number from ${ARCHIVE_AFTER_CORRECT_MIN} to ${ARCHIVE_AFTER_CORRECT_MAX}`
+      );
+      return;
+    }
     await setArchiveAfterCorrect(parsed);
     setLimitSaved(true);
     setTimeout(() => setLimitSaved(false), 1600);

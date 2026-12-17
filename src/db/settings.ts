@@ -47,6 +47,26 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   };
 }
 
+export const ARCHIVE_AFTER_CORRECT_MIN = 1;
+export const ARCHIVE_AFTER_CORRECT_MAX = 100;
+
+/**
+ * Reads the "archive after N correct answers" field. Only a whole number
+ * from 1 to 100 is accepted (Persian/Arabic digits too); anything else
+ * (empty, 0, "abc", "5.5") is null.
+ */
+export function parseArchiveAfterCorrectInput(text: string): number | null {
+  // Persian (۰–۹) and Arabic-Indic (٠–٩) keyboards send their own digits.
+  const trimmed = text
+    .trim()
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (value < ARCHIVE_AFTER_CORRECT_MIN || value > ARCHIVE_AFTER_CORRECT_MAX) return null;
+  return value;
+}
+
 export async function setArchiveAfterCorrect(
   db: SQLiteDatabase,
   archiveAfterCorrect: number
