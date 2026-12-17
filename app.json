@@ -2,7 +2,7 @@
   "expo": {
     "name": "Canal Study",
     "slug": "canal-study",
-    "version": "2.0.12",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "canalstudy",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.canalstudy.app",
-      "buildNumber": "14"
+      "buildNumber": "15"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "foregroundImage": "./assets/images/icon.png"
       },
       "package": "com.canalstudy.app",
-      "versionCode": 14,
+      "versionCode": 15,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.INTERNET",
