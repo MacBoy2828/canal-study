@@ -10,7 +10,8 @@ Everything stays on your phone. No account. No cloud.
 - **Add** — quickly enter new words (keyboard stays open for the next one)  
 - **Cards** — browse and edit your active deck  
 - **Archive** — cards move here after enough correct answers; restore anytime  
-- **Settings** — language pairs, archive rule, study modes, backup & import, daily reminder, updates  
+- **Settings** — language pairs, archive rule, study modes, statistics, backup & import, daily reminder, updates  
+- **Statistics** (from Settings) — cards per pair, in Study vs archived, how often you answer correctly, and your 10 hardest cards  
 
 Study mixes both directions (e.g. Spanish→English and English→Spanish). About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
 
