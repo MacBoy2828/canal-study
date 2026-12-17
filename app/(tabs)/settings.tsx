@@ -14,7 +14,6 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
@@ -468,19 +467,6 @@ export default function SettingsScreen() {
                 </View>
               );
             })}
-          </Surface>
-          <Surface delay={190}>
-            <Text style={styles.title}>Statistics</Text>
-            <Text style={styles.copy}>
-              Cards per pair, how many are archived, how often you answer
-              correctly, and the cards you find hardest.
-            </Text>
-            <PressableScale
-              onPress={() => router.push('/stats')}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>View statistics</Text>
-            </PressableScale>
           </Surface>
           {Platform.OS !== 'web' ? (
             <Surface delay={200}>

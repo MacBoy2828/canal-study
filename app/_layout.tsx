@@ -25,6 +25,7 @@ import 'react-native-reanimated';
 
 import { DATABASE_NAME, initDatabase } from '@/src/db/schema';
 import { DecksProvider } from '@/src/hooks/useDecks';
+import { StudyFocusProvider } from '@/src/hooks/useStudyFocus';
 import { ReminderBootstrap } from '@/src/reminders/ReminderBootstrap';
 import { colors } from '@/src/theme';
 import { UpdateProvider } from '@/src/updates/UpdateProvider';
@@ -69,18 +70,20 @@ export default function RootLayout() {
       <KeyboardProvider>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
           <DecksProvider>
-            <ReminderBootstrap />
-            <UpdateProvider>
-              <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.mist },
-                }}
-              >
-                <Stack.Screen name="(tabs)" />
-              </Stack>
-            </UpdateProvider>
+            <StudyFocusProvider>
+              <ReminderBootstrap />
+              <UpdateProvider>
+                <StatusBar style="dark" />
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.mist },
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" />
+                </Stack>
+              </UpdateProvider>
+            </StudyFocusProvider>
           </DecksProvider>
         </SQLiteProvider>
       </KeyboardProvider>

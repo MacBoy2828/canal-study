@@ -1,0 +1,133 @@
+import { useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
+
+import type { DayKey } from '@/src/study/days';
+import { heatmapWeeks, monthLabels, type DayTotals } from '@/src/study/progress';
+import { colors } from '@/src/theme';
+
+import { chartStyles } from './BarChart';
+
+const CELL = 13;
+const GAP = 3;
+const LABEL_WIDTH = 18;
+const MAX_WEEKS = 53;
+
+export const HEAT_COLORS = [
+  colors.paperWarm,
+  'rgba(232, 90, 58, 0.28)',
+  'rgba(232, 90, 58, 0.5)',
+  'rgba(232, 90, 58, 0.75)',
+  colors.orange,
+] as const;
+
+type Props = {
+  rows: DayTotals[];
+  today: DayKey;
+  accessibilityLabel: string;
+};
+
+/** Study days as a calendar: one column per week, Monday at the top. */
+export function StudyCalendar({ rows, today, accessibilityLabel }: Props) {
+  const [width, setWidth] = useState(0);
+  const weeks = Math.max(
+    1,
+    Math.min(MAX_WEEKS, Math.floor((width - LABEL_WIDTH + GAP) / (CELL + GAP)))
+  );
+  const cells = useMemo(() => heatmapWeeks(rows, today, weeks), [rows, today, weeks]);
+  const months = useMemo(() => monthLabels(cells), [cells]);
+  const gridHeight = 7 * CELL + 6 * GAP;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {width > 0 ? (
+        <>
+          <View style={styles.months}>
+            {months.map((label, w) =>
+              label ? (
+                <Text
+                  key={w}
+                  style={[chartStyles.axis, styles.month, { left: LABEL_WIDTH + w * (CELL + GAP) }]}
+                >
+                  {label}
+                </Text>
+              ) : null
+            )}
+          </View>
+          <View style={styles.row}>
+            <View style={[styles.weekdays, { height: gridHeight }]}>
+              {['M', '', 'W', '', 'F', '', ''].map((d, i) => (
+                <Text key={i} style={[chartStyles.axis, styles.weekday, { top: i * (CELL + GAP) - 1 }]}>
+                  {d}
+                </Text>
+              ))}
+            </View>
+            <Svg width={weeks * (CELL + GAP) - GAP} height={gridHeight}>
+              {cells.map((week, w) =>
+                week.map((cell, d) =>
+                  cell.future ? null : (
+                    <Rect
+                      key={cell.day}
+                      x={w * (CELL + GAP)}
+                      y={d * (CELL + GAP)}
+                      width={CELL}
+                      height={CELL}
+                      rx={3}
+                      fill={HEAT_COLORS[cell.level]}
+                      stroke={cell.day === today ? colors.ink : undefined}
+                      strokeWidth={cell.day === today ? 1.5 : 0}
+                    />
+                  )
+                )
+              )}
+            </Svg>
+          </View>
+          <View style={styles.legend}>
+            <Text style={chartStyles.axis}>Less</Text>
+            {HEAT_COLORS.map((c) => (
+              <View key={c} style={[styles.legendCell, { backgroundColor: c }]} />
+            ))}
+            <Text style={chartStyles.axis}>More</Text>
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  months: {
+    height: 18,
+  },
+  month: {
+    position: 'absolute',
+    top: 0,
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  weekdays: {
+    width: LABEL_WIDTH,
+  },
+  weekday: {
+    position: 'absolute',
+    left: 0,
+    fontSize: 10,
+  },
+  legend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+    marginTop: 8,
+  },
+  legendCell: {
+    width: 11,
+    height: 11,
+    borderRadius: 2,
+  },
+});
