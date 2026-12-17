@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { MILESTONE_ICONS } from '@/src/components/BadgeBanner';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { PressableScale } from '@/src/components/PressableScale';
@@ -13,6 +14,7 @@ import { StudyCalendar } from '@/src/components/progress/StudyCalendar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
 import { Toast, useToast } from '@/src/components/Toast';
+import { getAchievedMilestones } from '@/src/db/milestones';
 import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import {
   getHardestCards,
@@ -34,6 +36,7 @@ import {
   rollingAccuracy,
   type DayTotals,
 } from '@/src/study/progress';
+import { MILESTONES } from '@/src/study/milestones';
 import { computeStreak, type Streak } from '@/src/study/streak';
 import { colors, fonts, radius, spacing } from '@/src/theme';
 
@@ -46,6 +49,8 @@ type Loaded = {
   rows: DayTotals[];
   streak: Streak;
   pairs: PairStats[];
+  /** Badge id → when it was earned. */
+  badges: Map<string, number>;
 };
 
 const pairName = (p: PairStats) => `${p.sourceLanguage} → ${p.destinationLanguage}`;
@@ -76,10 +81,11 @@ export default function ProgressScreen() {
         getDayTotals(db, addDays(today, -HISTORY_DAYS)),
         getStudyDays(db),
         getPairStats(db),
+        getAchievedMilestones(db),
       ])
-        .then(([rows, days, pairRows]) => {
+        .then(([rows, days, pairRows, badges]) => {
           if (!alive) return;
-          setData({ today, rows, streak: computeStreak(days, today), pairs: pairRows });
+          setData({ today, rows, streak: computeStreak(days, today), pairs: pairRows, badges });
           setFailed(false);
         })
         .catch(() => alive && setFailed(true));
@@ -231,6 +237,40 @@ export default function ProgressScreen() {
             />
           </View>
         </Surface>
+
+        <Text style={styles.sectionTitle}>Badges</Text>
+        <Text style={styles.small}>
+          {data.badges.size} of {MILESTONES.length} earned
+        </Text>
+        <View style={styles.badgeGrid}>
+          {MILESTONES.map((m) => {
+            const earned = data.badges.get(m.id);
+            return (
+              <View
+                key={m.id}
+                style={[styles.badge, !earned && styles.badgeLocked]}
+                accessible
+                accessibilityLabel={`${m.title}: ${earned ? 'earned' : 'not yet'}. ${m.description}.`}
+              >
+                <View style={[styles.badgeIcon, !earned && styles.badgeIconLocked]}>
+                  <Ionicons
+                    name={MILESTONE_ICONS[m.kind]}
+                    size={20}
+                    color={earned ? colors.white : colors.tabInactive}
+                  />
+                </View>
+                <Text style={styles.badgeTitle} numberOfLines={2}>
+                  {m.title}
+                </Text>
+                <Text style={styles.badgeDate} numberOfLines={1}>
+                  {earned
+                    ? new Date(earned).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+                    : 'Not yet'}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
 
         <Text style={styles.sectionTitle}>Your pairs</Text>
         <Text style={styles.small}>
@@ -431,6 +471,48 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     color: colors.ink,
     marginTop: spacing.sm,
+  },
+  badgeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  badge: {
+    width: '31%',
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.paper,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.paperEdge,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  badgeLocked: {
+    backgroundColor: colors.mistSoft,
+  },
+  badgeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.orange,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeIconLocked: {
+    backgroundColor: colors.paperWarm,
+  },
+  badgeTitle: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 13,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  badgeDate: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.slate,
   },
   pairRow: {
     backgroundColor: colors.paper,

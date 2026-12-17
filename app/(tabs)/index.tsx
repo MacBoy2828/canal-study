@@ -8,6 +8,7 @@ import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
 import { GoalRing } from '@/src/components/GoalRing';
+import { BadgeBanner } from '@/src/components/BadgeBanner';
 import { GoalSummaryCard } from '@/src/components/GoalSummaryCard';
 import { GradeButtons } from '@/src/components/GradeButtons';
 import { PressableScale } from '@/src/components/PressableScale';
@@ -44,10 +45,15 @@ export default function StudyScreen() {
     dailyGoal,
     goalSummary,
     dismissGoalSummary,
+    newBadges,
+    dismissBadges,
   } = useStudySession();
 
+  // The goal summary first; a new badge waits until it is closed.
   const summaryOverlay = goalSummary ? (
     <GoalSummaryCard summary={goalSummary} onClose={dismissGoalSummary} />
+  ) : newBadges.length > 0 ? (
+    <BadgeBanner badges={newBadges} onDone={dismissBadges} />
   ) : null;
 
   const header = (subtitle: string) => (

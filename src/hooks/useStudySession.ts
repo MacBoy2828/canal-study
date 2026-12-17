@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as cardsDb from '@/src/db/cards';
+import { claimNewMilestones, getMilestoneStats } from '@/src/db/milestones';
 import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
@@ -20,6 +21,7 @@ import { dayKey } from '@/src/study/days';
 import { GradeGuard } from '@/src/study/gradeGuard';
 import { emptyDay, type DayTotals } from '@/src/study/progress';
 import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
+import type { Milestone } from '@/src/study/milestones';
 import { selectNextCard } from '@/src/study/selectNextCard';
 import { computeStreak, type Streak } from '@/src/study/streak';
 import {
@@ -159,6 +161,9 @@ export function useStudySession() {
   }, [db]);
   const [goalSummary, setGoalSummary] = useState<GoalSummary | null>(null);
   const dismissGoalSummary = useCallback(() => setGoalSummary(null), []);
+  /** Badges earned with the last answer, not shown yet. */
+  const [newBadges, setNewBadges] = useState<Milestone[]>([]);
+  const dismissBadges = useCallback(() => setNewBadges([]), []);
   const { focus, end: endFocus } = useStudyFocus();
   /** A short run over a fixed list of cards (e.g. hardest words), if any. */
   const focusRunRef = useRef<FocusRun | null>(null);
@@ -366,6 +371,9 @@ export function useStudySession() {
           const streak = computeStreak(await getStudyDays(db), after.day);
           setGoalSummary({ today: after, goal: dailyGoal, streak });
         }
+        const stats = await getMilestoneStats(db, after.day, after.answered, dailyGoal);
+        const fresh = await claimNewMilestones(db, stats);
+        if (fresh.length > 0) setNewBadges(fresh);
       } catch {
         // Progress display only; the answer itself is saved.
       }
@@ -435,5 +443,7 @@ export function useStudySession() {
     dailyGoal,
     goalSummary,
     dismissGoalSummary,
+    newBadges,
+    dismissBadges,
   };
 }

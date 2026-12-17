@@ -80,6 +80,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
  * card or pair is deleted, so past study days keep counting.
  */
 async function ensureReviewsTable(db: SQLiteDatabase): Promise<void> {
+  // milestones: badges already shown (each is shown once).
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,6 +97,11 @@ async function ensureReviewsTable(db: SQLiteDatabase): Promise<void> {
     CREATE INDEX IF NOT EXISTS reviews_day ON reviews (day);
     CREATE INDEX IF NOT EXISTS reviews_deck_day ON reviews (deck_id, day);
     CREATE INDEX IF NOT EXISTS reviews_card ON reviews (card_id);
+
+    CREATE TABLE IF NOT EXISTS milestones (
+      id TEXT PRIMARY KEY NOT NULL,
+      achieved_at INTEGER NOT NULL
+    );
   `);
 }
 
