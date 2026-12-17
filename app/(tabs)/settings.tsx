@@ -16,7 +16,15 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
+import { useSQLiteContext } from 'expo-sqlite';
 
+import {
+  exportCsv,
+  exportJson,
+  importText,
+  pickImportFile,
+  type ImportResult,
+} from '@/src/backup/backup';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -40,7 +48,10 @@ export default function SettingsScreen() {
     remove,
     select,
     setDisplayLimit,
+    refresh: refreshDecks,
   } = useDecks();
+  const db = useSQLiteContext();
+  const [backupBusy, setBackupBusy] = useState(false);
   const { checkForUpdate, localVersion, status } = useUpdate();
   const reminder = useStudyReminder();
   const [limitValue, setLimitValue] = useState(String(displayLimit));
@@ -184,6 +195,66 @@ export default function SettingsScreen() {
       return date;
     })();
 
+  const runExport = async (kind: 'all' | 'pair-json' | 'pair-csv') => {
+    if (backupBusy) return;
+    if (kind !== 'all' && !activeDeck) return;
+    setBackupBusy(true);
+    try {
+      const result =
+        kind === 'all'
+          ? await exportJson(db)
+          : kind === 'pair-json'
+            ? await exportJson(db, activeDeck!)
+            : await exportCsv(db, activeDeck!);
+      setToast(
+        `Exported ${result.cardCount} card${result.cardCount === 1 ? '' : 's'}`
+      );
+    } catch (err) {
+      Alert.alert(
+        'Export failed',
+        err instanceof Error ? err.message : 'Could not export your cards.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const describeImport = (result: ImportResult): string => {
+    const lines = [
+      `Added: ${result.added}`,
+      `Skipped (already there): ${result.skipped}`,
+    ];
+    if (result.invalid > 0) {
+      lines.push(`Ignored (missing word or translation): ${result.invalid}`);
+    }
+    if (result.createdDecks.length > 0) {
+      lines.push(`New language pairs: ${result.createdDecks.join(', ')}`);
+    }
+    if (result.format === 'csv' && activeDeck) {
+      lines.unshift(`Into ${deckLabel(activeDeck)}`);
+    }
+    return lines.join('\n');
+  };
+
+  const runImport = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const file = await pickImportFile();
+      if (!file) return;
+      const result = await importText(db, file.name, file.text, activeDeck);
+      await refreshDecks();
+      Alert.alert('Import finished', describeImport(result));
+    } catch (err) {
+      Alert.alert(
+        'Import failed',
+        err instanceof Error ? err.message : 'Could not read that file.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const checking = status === 'checking' || status === 'downloading';
 
   return (
@@ -280,6 +351,63 @@ export default function SettingsScreen() {
               </PressableScale>
             </Surface>
 
+            {Platform.OS !== 'web' ? (
+              <Surface delay={200}>
+                <Text style={styles.title}>Backup & import</Text>
+                <Text style={styles.copy}>
+                  JSON is a full backup: every card, including archived ones
+                  and their counters. CSV holds one pair as source,
+                  translation, example. Importing skips cards you already
+                  have (same word and translation).
+                </Text>
+                <PressableScale
+                  onPress={() => void runExport('all')}
+                  disabled={backupBusy || decks.length === 0}
+                  style={[
+                    styles.button,
+                    (backupBusy || decks.length === 0) && styles.buttonDisabled,
+                  ]}
+                >
+                  <Text style={styles.buttonText}>Export all pairs (JSON)</Text>
+                </PressableScale>
+                {activeDeck ? (
+                  <View style={styles.backupRow}>
+                    <PressableScale
+                      onPress={() => void runExport('pair-json')}
+                      disabled={backupBusy}
+                      style={[styles.secondaryButton, styles.backupHalf]}
+                    >
+                      <Text style={styles.secondaryButtonText}>
+                        This pair · JSON
+                      </Text>
+                    </PressableScale>
+                    <PressableScale
+                      onPress={() => void runExport('pair-csv')}
+                      disabled={backupBusy}
+                      style={[styles.secondaryButton, styles.backupHalf]}
+                    >
+                      <Text style={styles.secondaryButtonText}>
+                        This pair · CSV
+                      </Text>
+                    </PressableScale>
+                  </View>
+                ) : null}
+                <PressableScale
+                  onPress={() => void runImport()}
+                  disabled={backupBusy}
+                  style={[styles.secondaryButton, backupBusy && styles.buttonDisabled]}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    {backupBusy ? 'Working…' : 'Import JSON or CSV file'}
+                  </Text>
+                </PressableScale>
+                {activeDeck ? (
+                  <Text style={styles.hintSmall}>
+                    CSV files are imported into {deckLabel(activeDeck)}.
+                  </Text>
+                ) : null}
+              </Surface>
+            ) : null}
             {Platform.OS !== 'web' ? (
               <Surface delay={220}>
                 <Text style={styles.title}>Daily reminder</Text>
@@ -445,6 +573,19 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemi,
     fontSize: 17,
     color: colors.white,
+  },
+  backupRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  backupHalf: {
+    flex: 1,
+  },
+  hintSmall: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.slate,
+    marginTop: spacing.xs,
   },
   secondaryButton: {
     borderRadius: radius.md,

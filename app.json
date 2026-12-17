@@ -64,7 +64,8 @@
           "color": "#E85A3A",
           "defaultChannel": "study-reminders"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "updates": {

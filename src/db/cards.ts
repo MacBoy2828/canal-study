@@ -34,7 +34,7 @@ function mapRow(row: CardRow): Flashcard {
   };
 }
 
-function createId(): string {
+export function createCardId(): string {
   return `card_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
@@ -69,7 +69,7 @@ export async function createCard(
 ): Promise<Flashcard> {
   const now = Date.now();
   const card: Flashcard = {
-    id: createId(),
+    id: createCardId(),
     deckId,
     sourceText: input.sourceText.trim(),
     destinationText: input.destinationText.trim(),
