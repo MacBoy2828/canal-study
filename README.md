@@ -6,12 +6,12 @@ Everything stays on your phone. No account. No cloud.
 
 ## What you can do
 
-- **Study** — flip cards, then swipe or tap Correct / Wrong  
+- **Study** — flip cards, then swipe or tap Correct / Wrong; a ring shows today's progress toward your daily goal, with a summary when you reach it; "Review hard words" runs a short round of the words you miss most  
 - **Add** — quickly enter new words (keyboard stays open for the next one)  
 - **Cards** — browse and edit your active deck  
 - **Archive** — cards move here after enough correct answers; restore anytime  
-- **Progress** — today's cards, accuracy and time; your streak and a calendar of study days; 30-day charts; per-pair counts; your hardest words, with a button to review them now  
-- **Settings** — language pairs, archive rule, study modes, backup & import, daily reminder, updates  
+- **Progress** — today's cards, accuracy and time; your streak (one missed day a week is covered by a freeze) and a calendar of study days; 30-day charts; badges; per-pair counts; your hardest words, with a button to review them now  
+- **Settings** — language pairs, archive rule, daily goal, study modes, backup & import (JSON includes your study history), daily reminder (mentions your streak), updates  
 
 Study mixes both directions (e.g. Spanish→English and English→Spanish). About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
 
