@@ -1,19 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -42,6 +41,9 @@ function matchesQuery(card: Flashcard, query: string): boolean {
   );
 }
 
+/** Space kept between the focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 24;
+
 export default function CardsScreen() {
   const insets = useSafeAreaInsets();
   const { decks, activeDeck, select, displayLimit } = useDecks();
@@ -51,6 +53,18 @@ export default function CardsScreen() {
   const [sourceText, setSourceText] = useState('');
   const [destinationText, setDestinationText] = useState('');
   const [exampleText, setExampleText] = useState('');
+
+  const closeEdit = useCallback(() => setEditing(null), []);
+
+  // The editor is not a <Modal>, so handle the Android back button here.
+  useEffect(() => {
+    if (!editing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeEdit();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, closeEdit]);
 
   const filtered = useMemo(
     () => cards.filter((card) => matchesQuery(card, query)),
@@ -190,104 +204,108 @@ export default function CardsScreen() {
         </>
       )}
 
-      <Modal
-        visible={!!editing}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setEditing(null)}
-      >
-        <KeyboardAvoidingView
+      {editing ? (
+        // Drawn inside the screen rather than in a <Modal>: on Android a
+        // Modal is a separate window, and the keyboard-aware scroll view
+        // below follows the keyboard of the main window.
+        <Animated.View
+          entering={FadeIn.duration(motion.snappy)}
           style={styles.modalRoot}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
         >
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setEditing(null)}
-          />
-          <View
-            style={[
-              styles.modalCard,
-              { marginBottom: Math.max(insets.bottom, spacing.md) },
+          <View style={styles.modalBackdrop} />
+          <KeyboardAwareScrollView
+            style={styles.modalScrollRoot}
+            contentContainerStyle={[
+              styles.modalContent,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
             ]}
+            bottomOffset={KEYBOARD_GAP}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.modalScroll}
+            <Pressable
+              style={styles.modalCenter}
+              onPress={closeEdit}
+              accessibilityLabel="Close editor"
             >
-              <Text style={styles.modalTitle}>Edit card</Text>
-              <Text style={styles.modalLabel}>{activeDeck.sourceLanguage}</Text>
-              <TextInput
-                value={sourceText}
-                onChangeText={setSourceText}
-                style={[
-                  styles.input,
-                  directionalTextStyle(sourceText, activeDeck.sourceLanguage),
-                ]}
-                placeholder={activeDeck.sourceLanguage}
-                placeholderTextColor={colors.tabInactive}
-                autoCapitalize="sentences"
-                autoFocus
-              />
-              <Text style={styles.modalLabel}>
-                {activeDeck.destinationLanguage}
-              </Text>
-              <TextInput
-                value={destinationText}
-                onChangeText={setDestinationText}
-                style={[
-                  styles.input,
-                  directionalTextStyle(
-                    destinationText,
-                    activeDeck.destinationLanguage
-                  ),
-                ]}
-                placeholder={activeDeck.destinationLanguage}
-                placeholderTextColor={colors.tabInactive}
-                autoCapitalize="sentences"
-              />
-              <Text style={styles.modalLabel}>Example (optional)</Text>
-              <Text style={styles.hint}>
-                New lines can mix LTR and RTL. Select text and hold ~1s for
-                styles.
-              </Text>
-              <ExampleTextInput
-                value={exampleText}
-                onChangeText={setExampleText}
-                style={[
-                  styles.input,
-                  styles.exampleInput,
-                  directionalTextStyle(
-                    exampleText,
-                    isRtlLanguage(activeDeck.destinationLanguage) ||
-                      isRtlLanguage(activeDeck.sourceLanguage)
-                      ? activeDeck.destinationLanguage
-                      : undefined
-                  ),
-                ]}
-                placeholder="A sentence using the word"
-                placeholderTextColor={colors.tabInactive}
-                multiline
-              />
-              <View style={styles.modalActions}>
-                <Pressable
-                  onPress={() => setEditing(null)}
-                  style={styles.secondary}
-                >
-                  <Text style={styles.secondaryText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void saveEdit()}
-                  style={styles.primary}
-                >
-                  <Text style={styles.primaryText}>Save</Text>
-                </Pressable>
+              <View
+                style={styles.modalCard}
+                // Keep taps inside the card from closing the editor.
+                onStartShouldSetResponder={() => true}
+              >
+                <Text style={styles.modalTitle}>Edit card</Text>
+                <Text style={styles.modalLabel}>{activeDeck.sourceLanguage}</Text>
+                <TextInput
+                  value={sourceText}
+                  onChangeText={setSourceText}
+                  style={[
+                    styles.input,
+                    directionalTextStyle(sourceText, activeDeck.sourceLanguage),
+                  ]}
+                  placeholder={activeDeck.sourceLanguage}
+                  placeholderTextColor={colors.tabInactive}
+                  autoCapitalize="sentences"
+                  autoFocus
+                />
+                <Text style={styles.modalLabel}>
+                  {activeDeck.destinationLanguage}
+                </Text>
+                <TextInput
+                  value={destinationText}
+                  onChangeText={setDestinationText}
+                  style={[
+                    styles.input,
+                    directionalTextStyle(
+                      destinationText,
+                      activeDeck.destinationLanguage
+                    ),
+                  ]}
+                  placeholder={activeDeck.destinationLanguage}
+                  placeholderTextColor={colors.tabInactive}
+                  autoCapitalize="sentences"
+                />
+                <Text style={styles.modalLabel}>Example (optional)</Text>
+                <Text style={styles.hint}>
+                  New lines can mix LTR and RTL. Select text and hold ~1s for
+                  styles.
+                </Text>
+                <ExampleTextInput
+                  value={exampleText}
+                  onChangeText={setExampleText}
+                  style={[
+                    styles.input,
+                    styles.exampleInput,
+                    directionalTextStyle(
+                      exampleText,
+                      isRtlLanguage(activeDeck.destinationLanguage) ||
+                        isRtlLanguage(activeDeck.sourceLanguage)
+                        ? activeDeck.destinationLanguage
+                        : undefined
+                    ),
+                  ]}
+                  placeholder="A sentence using the word"
+                  placeholderTextColor={colors.tabInactive}
+                  multiline
+                />
+                <View style={styles.modalActions}>
+                  <Pressable
+                    onPress={closeEdit}
+                    style={styles.secondary}
+                  >
+                    <Text style={styles.secondaryText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void saveEdit()}
+                    style={styles.primary}
+                  >
+                    <Text style={styles.primaryText}>Save</Text>
+                  </Pressable>
+                </View>
               </View>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+            </Pressable>
+          </KeyboardAwareScrollView>
+        </Animated.View>
+      ) : null}
     </ScreenBackground>
   );
 }
@@ -370,27 +388,33 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   modalRoot: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    ...StyleSheet.absoluteFill,
+    zIndex: 10,
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
   },
+  modalScrollRoot: {
+    flex: 1,
+  },
+  modalContent: {
+    flexGrow: 1,
+  },
+  modalCenter: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xl,
+  },
   modalCard: {
+    gap: spacing.sm,
     backgroundColor: colors.paper,
     borderRadius: radius.sheet,
     padding: spacing.lg,
-    maxHeight: '88%',
-    zIndex: 1,
     borderWidth: 1,
     borderColor: colors.paperEdge,
     ...shadows.float,
-  },
-  modalScroll: {
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
   },
   modalTitle: {
     fontFamily: fonts.displayBold,

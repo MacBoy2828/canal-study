@@ -20,6 +20,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 
 import { DATABASE_NAME, initDatabase } from '@/src/db/schema';
@@ -65,22 +66,24 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.mist }}>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
-        <DecksProvider>
-          <ReminderBootstrap />
-          <UpdateProvider>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.mist },
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-            </Stack>
-          </UpdateProvider>
-        </DecksProvider>
-      </SQLiteProvider>
+      <KeyboardProvider>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
+          <DecksProvider>
+            <ReminderBootstrap />
+            <UpdateProvider>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.mist },
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+              </Stack>
+            </UpdateProvider>
+          </DecksProvider>
+        </SQLiteProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

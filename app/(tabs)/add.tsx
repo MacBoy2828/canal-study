@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   type TextInput as TextInputType,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
@@ -24,6 +21,9 @@ import { useDecks } from '@/src/hooks/useDecks';
 import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
 import { colors, fonts, radius, spacing } from '@/src/theme';
 
+/** Space kept between the focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 24;
+
 export default function AddScreen() {
   const { decks, activeDeck, select } = useDecks();
   const { create } = useActiveCards();
@@ -32,28 +32,11 @@ export default function AddScreen() {
   const [exampleText, setExampleText] = useState('');
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const sourceRef = useRef<TextInputType>(null);
   const destinationRef = useRef<TextInputType>(null);
   const exampleRef = useRef<TextInputType>(null);
-  const scrollRef = useRef<ScrollView>(null);
 
   const hideToast = useCallback(() => setToast(null), []);
-
-  useEffect(() => {
-    const show = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardOpen(true)
-    );
-    const hide = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardOpen(false)
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
 
   const onSave = async () => {
     if (!activeDeck) {
@@ -102,109 +85,95 @@ export default function AddScreen() {
         activeDeckId={activeDeck.id}
         onSelect={(id) => void select(id)}
       />
-      <KeyboardAvoidingView
+      {/*
+        Edge-to-edge Android no longer resizes the window for the keyboard,
+        so scroll the focused field above the keyboard ourselves. The
+        illustration stays mounted: removing it when the keyboard opened
+        shifted the form after the scroll position was computed.
+      */}
+      <KeyboardAwareScrollView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        contentContainerStyle={styles.form}
+        bottomOffset={KEYBOARD_GAP}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          ref={scrollRef}
-          style={styles.flex}
-          contentContainerStyle={styles.form}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-          automaticallyAdjustKeyboardInsets
+        <Image
+          source={require('../../assets/images/add-card.png')}
+          style={styles.illustration}
+          resizeMode="cover"
+        />
+        <Text style={styles.label}>{activeDeck.sourceLanguage}</Text>
+        <TextInput
+          ref={sourceRef}
+          value={sourceText}
+          onChangeText={setSourceText}
+          placeholder={`Word in ${activeDeck.sourceLanguage}`}
+          placeholderTextColor={colors.tabInactive}
+          style={[
+            styles.input,
+            directionalTextStyle(sourceText, activeDeck.sourceLanguage),
+          ]}
+          autoCapitalize="sentences"
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => destinationRef.current?.focus()}
+        />
+        <Text style={styles.label}>{activeDeck.destinationLanguage}</Text>
+        <TextInput
+          ref={destinationRef}
+          value={destinationText}
+          onChangeText={setDestinationText}
+          placeholder={`Word in ${activeDeck.destinationLanguage}`}
+          placeholderTextColor={colors.tabInactive}
+          style={[
+            styles.input,
+            directionalTextStyle(
+              destinationText,
+              activeDeck.destinationLanguage
+            ),
+          ]}
+          autoCapitalize="sentences"
+          returnKeyType="next"
+          blurOnSubmit={false}
+          onSubmitEditing={() => exampleRef.current?.focus()}
+        />
+        <Text style={styles.label}>Example (optional)</Text>
+        <Text style={styles.hint}>
+          New lines can mix LTR and RTL. Select text and hold ~1s for bold,
+          italic, color, or force direction.
+        </Text>
+        <ExampleTextInput
+          ref={exampleRef}
+          value={exampleText}
+          onChangeText={setExampleText}
+          placeholder="A sentence using the word"
+          placeholderTextColor={colors.tabInactive}
+          style={[
+            styles.input,
+            styles.exampleInput,
+            directionalTextStyle(
+              exampleText,
+              isRtlLanguage(activeDeck.destinationLanguage) ||
+                isRtlLanguage(activeDeck.sourceLanguage)
+                ? activeDeck.destinationLanguage
+                : undefined
+            ),
+          ]}
+          autoCapitalize="sentences"
+          multiline
+          blurOnSubmit={false}
+        />
+        <PressableScale
+          onPress={() => void onSave()}
+          disabled={saving}
+          style={[styles.button, saving && styles.buttonDisabled]}
         >
-          {!keyboardOpen ? (
-            <Image
-              source={require('../../assets/images/add-card.png')}
-              style={styles.illustration}
-              resizeMode="cover"
-            />
-          ) : null}
-          <Text style={styles.label}>{activeDeck.sourceLanguage}</Text>
-          <TextInput
-            ref={sourceRef}
-            value={sourceText}
-            onChangeText={setSourceText}
-            placeholder={`Word in ${activeDeck.sourceLanguage}`}
-            placeholderTextColor={colors.tabInactive}
-            style={[
-              styles.input,
-              directionalTextStyle(sourceText, activeDeck.sourceLanguage),
-            ]}
-            autoCapitalize="sentences"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => destinationRef.current?.focus()}
-          />
-          <Text style={styles.label}>{activeDeck.destinationLanguage}</Text>
-          <TextInput
-            ref={destinationRef}
-            value={destinationText}
-            onChangeText={setDestinationText}
-            placeholder={`Word in ${activeDeck.destinationLanguage}`}
-            placeholderTextColor={colors.tabInactive}
-            style={[
-              styles.input,
-              directionalTextStyle(
-                destinationText,
-                activeDeck.destinationLanguage
-              ),
-            ]}
-            autoCapitalize="sentences"
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => exampleRef.current?.focus()}
-            onFocus={() => {
-              requestAnimationFrame(() => {
-                scrollRef.current?.scrollToEnd({ animated: true });
-              });
-            }}
-          />
-          <Text style={styles.label}>Example (optional)</Text>
-          <Text style={styles.hint}>
-            New lines can mix LTR and RTL. Select text and hold ~1s for bold,
-            italic, color, or force direction.
+          <Text style={styles.buttonText}>
+            {saving ? 'Saving…' : 'Add card'}
           </Text>
-          <ExampleTextInput
-            ref={exampleRef}
-            value={exampleText}
-            onChangeText={setExampleText}
-            placeholder="A sentence using the word"
-            placeholderTextColor={colors.tabInactive}
-            style={[
-              styles.input,
-              styles.exampleInput,
-              directionalTextStyle(
-                exampleText,
-                isRtlLanguage(activeDeck.destinationLanguage) ||
-                  isRtlLanguage(activeDeck.sourceLanguage)
-                  ? activeDeck.destinationLanguage
-                  : undefined
-              ),
-            ]}
-            autoCapitalize="sentences"
-            multiline
-            blurOnSubmit={false}
-            onFocus={() => {
-              requestAnimationFrame(() => {
-                scrollRef.current?.scrollToEnd({ animated: true });
-              });
-            }}
-          />
-          <PressableScale
-            onPress={() => void onSave()}
-            disabled={saving}
-            style={[styles.button, saving && styles.buttonDisabled]}
-          >
-            <Text style={styles.buttonText}>
-              {saving ? 'Saving…' : 'Add card'}
-            </Text>
-          </PressableScale>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </PressableScale>
+      </KeyboardAwareScrollView>
       <Toast message={toast ?? ''} visible={!!toast} onHide={hideToast} />
     </ScreenBackground>
   );
