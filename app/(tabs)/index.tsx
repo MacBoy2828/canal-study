@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -15,6 +18,8 @@ import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
+import { getHardestCards } from '@/src/db/stats';
+import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { useStudySession } from '@/src/hooks/useStudySession';
 import { colors, fonts, motion, radius, spacing } from '@/src/theme';
 
@@ -48,6 +53,31 @@ export default function StudyScreen() {
     newBadges,
     dismissBadges,
   } = useStudySession();
+
+  // Words of this pair you most often get wrong, for a short review.
+  const db = useSQLiteContext();
+  const focus = useStudyFocus();
+  const [hardIds, setHardIds] = useState<string[]>([]);
+  const activeDeckId = activeDeck?.id ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      if (!activeDeckId) {
+        setHardIds([]);
+        return undefined;
+      }
+      getHardestCards(db, activeDeckId)
+        .then((cards) => alive && setHardIds(cards.map((card) => card.id)))
+        .catch(() => alive && setHardIds([]));
+      return () => {
+        alive = false;
+      };
+      // Reload after answers: today.answered changes with each one.
+    }, [db, activeDeckId, today.answered])
+  );
+  const reviewHardWords = () => {
+    if (activeDeckId && hardIds.length > 0) focus.start(activeDeckId, 'Hard words', hardIds);
+  };
 
   // The goal summary first; a new badge waits until it is closed.
   const summaryOverlay = goalSummary ? (
@@ -249,10 +279,22 @@ export default function StudyScreen() {
           </SwipeDeck>
         </Animated.View>
         {actions}
-        <Text style={styles.poolHint}>
-          {deckLabel(activeDeck)} · {poolSize} card
-          {poolSize === 1 ? '' : 's'}
-        </Text>
+        <View style={styles.footer}>
+          <Text style={styles.poolHint}>
+            {deckLabel(activeDeck)} · {poolSize} card
+            {poolSize === 1 ? '' : 's'}
+          </Text>
+          {!focusRun && hardIds.length > 0 ? (
+            <PressableScale
+              onPress={reviewHardWords}
+              style={styles.hardButton}
+              accessibilityLabel={`Review your ${hardIds.length} hardest words`}
+            >
+              <Ionicons name="flash-outline" size={15} color={colors.orangeDeep} />
+              <Text style={styles.hardButtonText}>Review hard words ({hardIds.length})</Text>
+            </PressableScale>
+          ) : null}
+        </View>
       </KeyboardAwareScrollView>
       {summaryOverlay}
     </ScreenBackground>
@@ -345,6 +387,24 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemi,
     fontSize: 16,
     color: colors.white,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  hardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.orangeGlow,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  hardButtonText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 14,
+    color: colors.orangeDeep,
   },
   poolHint: {
     alignSelf: 'center',
