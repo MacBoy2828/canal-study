@@ -4,7 +4,6 @@ import {
   Alert,
   BackHandler,
   FlatList,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -15,7 +14,9 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { filterCards } from '@/src/cards/search';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { CardSearchBox, NoSearchMatches } from '@/src/components/CardSearch';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
@@ -26,20 +27,7 @@ import type { Flashcard } from '@/src/db/types';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
 import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
-import { stripRichMarkup } from '@/src/text/parseRichText';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
-
-function matchesQuery(card: Flashcard, query: string): boolean {
-  const q = query.trim().toLocaleLowerCase();
-  if (!q) return true;
-  const examplePlain = stripRichMarkup(card.exampleText).toLocaleLowerCase();
-  return (
-    card.sourceText.toLocaleLowerCase().includes(q) ||
-    card.destinationText.toLocaleLowerCase().includes(q) ||
-    card.exampleText.toLocaleLowerCase().includes(q) ||
-    examplePlain.includes(q)
-  );
-}
 
 /** Space kept between the focused field and the top of the keyboard. */
 const KEYBOARD_GAP = 24;
@@ -67,7 +55,7 @@ export default function CardsScreen() {
   }, [editing, closeEdit]);
 
   const filtered = useMemo(
-    () => cards.filter((card) => matchesQuery(card, query)),
+    () => filterCards(cards, query),
     [cards, query]
   );
 
@@ -130,21 +118,9 @@ export default function CardsScreen() {
         />
       ) : (
         <>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search cards…"
-            placeholderTextColor={colors.tabInactive}
-            style={styles.search}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-            returnKeyType="search"
-          />
+          <CardSearchBox value={query} onChangeText={setQuery} />
           {filtered.length === 0 ? (
-            <Text style={styles.emptySearch}>
-              No cards match “{query.trim()}”.
-            </Text>
+            <NoSearchMatches query={query} />
           ) : (
             <FlatList
               data={filtered}
@@ -311,27 +287,6 @@ export default function CardsScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: {
-    backgroundColor: colors.paper,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.paperEdge,
-    paddingHorizontal: spacing.md,
-    paddingVertical: Platform.OS === 'ios' ? 12 : 10,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: spacing.sm,
-    ...shadows.soft,
-  },
-  emptySearch: {
-    fontFamily: fonts.body,
-    fontSize: 15,
-    color: colors.slate,
-    textAlign: 'center',
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.md,
-  },
   list: {
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
