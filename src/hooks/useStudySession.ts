@@ -123,7 +123,7 @@ function buildPrompt(
 
 export function useStudySession() {
   const db = useSQLiteContext();
-  const { activeDeck, displayLimit, select, decks, modeWeights } = useDecks();
+  const { activeDeck, archiveAfterCorrect, select, decks, modeWeights } = useDecks();
   const [pool, setPool] = useState<Flashcard[]>([]);
   const [current, setCurrent] = useState<StudyPrompt | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -212,7 +212,7 @@ export function useStudySession() {
       // One grade per drawn card: ignore double taps and swipe + tap.
       if (!gradeGuardRef.current.begin(current.drawId)) return;
       try {
-        await cardsDb.gradeCard(db, current.card.id, correct, displayLimit);
+        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect);
       } catch (err) {
         gradeGuardRef.current.release(current.drawId);
         throw err;
@@ -221,7 +221,7 @@ export function useStudySession() {
       setPool(cards);
       drawNext(cards, activeDeck);
     },
-    [activeDeck, current, db, displayLimit, drawNext]
+    [activeDeck, current, db, archiveAfterCorrect, drawNext]
   );
 
   const answerChoice = useCallback((option: string) => {
@@ -256,15 +256,15 @@ export function useStudySession() {
 
   const progressLabel = useMemo(() => {
     if (!current) return '';
-    return `${current.card.timesShown} / ${displayLimit}`;
-  }, [current, displayLimit]);
+    return `✓ ${current.card.timesCorrect} / ${archiveAfterCorrect}`;
+  }, [current, archiveAfterCorrect]);
 
   return {
     current,
     revealed,
     loading,
     poolSize: pool.length,
-    displayLimit,
+    archiveAfterCorrect,
     progressLabel,
     activeDeck,
     decks,

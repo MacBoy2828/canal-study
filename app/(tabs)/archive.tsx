@@ -56,7 +56,7 @@ export default function ArchiveScreen() {
         <EmptyState
           image={require('../../assets/images/empty-archive.png')}
           title="Archive is empty"
-          message="Cards move here after they reach your display limit. You can restore them anytime."
+          message="Cards move here once you have answered them correctly enough times (see Settings). You can restore them anytime."
         />
       ) : (
         <>
@@ -109,8 +109,8 @@ export default function ArchiveScreen() {
                       </DirectionalText>
                     ) : null}
                     <Text style={styles.meta}>
-                      Finished at {item.timesShown} shows · {item.timesCorrect}{' '}
-                      correct
+                      {item.timesCorrect} correct · shown {item.timesShown}{' '}
+                      times
                     </Text>
                   </View>
                   <PressableScale

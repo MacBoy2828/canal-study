@@ -34,7 +34,7 @@ const KEYBOARD_GAP = 24;
 
 export default function CardsScreen() {
   const insets = useSafeAreaInsets();
-  const { decks, activeDeck, select, displayLimit } = useDecks();
+  const { decks, activeDeck, select, archiveAfterCorrect } = useDecks();
   const { cards, loading, update, remove } = useActiveCards();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Flashcard | null>(null);
@@ -163,8 +163,8 @@ export default function CardsScreen() {
                       </DirectionalText>
                     ) : null}
                     <Text style={styles.meta}>
-                      Shown {item.timesShown} / {displayLimit} · Correct{' '}
-                      {item.timesCorrect}
+                      Correct {item.timesCorrect} / {archiveAfterCorrect} ·
+                      Shown {item.timesShown}
                     </Text>
                   </Pressable>
                   <Pressable

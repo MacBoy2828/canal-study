@@ -56,11 +56,11 @@ export default function SettingsScreen() {
   const {
     decks,
     activeDeck,
-    displayLimit,
+    archiveAfterCorrect,
     create,
     remove,
     select,
-    setDisplayLimit,
+    setArchiveAfterCorrect,
     refresh: refreshDecks,
     modeWeights,
     setModeWeights,
@@ -77,7 +77,7 @@ export default function SettingsScreen() {
   const [backupBusy, setBackupBusy] = useState(false);
   const { checkForUpdate, localVersion, status } = useUpdate();
   const reminder = useStudyReminder();
-  const [limitValue, setLimitValue] = useState(String(displayLimit));
+  const [limitValue, setLimitValue] = useState(String(archiveAfterCorrect));
   const [sourceLanguage, setSourceLanguage] = useState('');
   const [destinationLanguage, setDestinationLanguage] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -90,13 +90,13 @@ export default function SettingsScreen() {
     String(Constants.expoConfig?.android?.versionCode ?? '');
 
   useEffect(() => {
-    setLimitValue(String(displayLimit));
-  }, [displayLimit]);
+    setLimitValue(String(archiveAfterCorrect));
+  }, [archiveAfterCorrect]);
 
   const onSaveLimit = async () => {
     const parsed = Number(limitValue);
     if (!Number.isFinite(parsed)) return;
-    await setDisplayLimit(parsed);
+    await setArchiveAfterCorrect(parsed);
     setLimitSaved(true);
     setTimeout(() => setLimitSaved(false), 1600);
   };
@@ -351,12 +351,13 @@ export default function SettingsScreen() {
             </Surface>
 
             <Surface delay={160}>
-              <Text style={styles.title}>Display limit</Text>
+              <Text style={styles.title}>Archive after correct answers</Text>
               <Text style={styles.copy}>
-                After a card is shown this many times in the active pair, it
-                moves to the archive. Raising the limit brings archived cards
-                back if they are still under it; lowering archives cards that
-                already meet the new limit.
+                A card moves to the archive once you have answered it
+                correctly this many times. Cards you keep getting wrong stay
+                in Study. This applies to all language pairs. Raising the
+                number brings archived cards back to Study if they are below
+                it; lowering it archives cards that already reach it.
               </Text>
               <TextInput
                 value={limitValue}

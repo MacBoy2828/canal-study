@@ -5,7 +5,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
   createCardId,
-  reconcileStatusesForDisplayLimit,
+  reconcileArchiveStatuses,
 } from '@/src/db/cards';
 import { createDeck, listDecks } from '@/src/db/decks';
 import { getSettings } from '@/src/db/settings';
@@ -209,9 +209,9 @@ export async function importText(
         result.added += added;
         result.skipped += skipped;
       }
-      // Imported counters follow this phone's display limit, like every other card.
-      const { displayLimit } = await getSettings(txn);
-      await reconcileStatusesForDisplayLimit(txn, displayLimit);
+      // Imported cards follow this phone's "archive after N correct" setting.
+      const { archiveAfterCorrect } = await getSettings(txn);
+      await reconcileArchiveStatuses(txn, archiveAfterCorrect);
     });
     return result;
   }

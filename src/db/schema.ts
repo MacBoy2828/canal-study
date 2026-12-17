@@ -2,7 +2,17 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DEFAULT_MODE_WEIGHTS } from '@/src/study/studyFormat';
 
-const DEFAULT_DISPLAY_LIMIT = 10;
+/**
+ * Cards are archived after this many correct answers. Stored in the
+ * `display_limit` column, which once counted showings instead.
+ */
+const DEFAULT_ARCHIVE_AFTER_CORRECT = 10;
+
+/**
+ * One-time data steps, tracked with SQLite's `user_version`:
+ * 1 = archive by correct answers instead of by showings.
+ */
+const DATA_VERSION = 1;
 
 type ColumnInfo = { name: string };
 
@@ -45,7 +55,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      display_limit INTEGER NOT NULL DEFAULT ${DEFAULT_DISPLAY_LIMIT},
+      display_limit INTEGER NOT NULL DEFAULT ${DEFAULT_ARCHIVE_AFTER_CORRECT},
       active_deck_id TEXT
     );
   `);
@@ -56,8 +66,41 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 
   await db.runAsync(
     `INSERT OR IGNORE INTO settings (id, display_limit, active_deck_id) VALUES (1, ?, NULL)`,
-    DEFAULT_DISPLAY_LIMIT
+    DEFAULT_ARCHIVE_AFTER_CORRECT
   );
+
+  await runDataSteps(db);
+}
+
+async function runDataSteps(db: SQLiteDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>(`PRAGMA user_version`);
+  const version = row?.user_version ?? 0;
+  if (version >= DATA_VERSION) return;
+
+  if (version < 1) {
+    // Cards were archived after N showings; the rule is now N correct
+    // answers. Apply it once to existing cards, so cards archived while
+    // still mostly wrong come back to study.
+    const limitRow = await db.getFirstAsync<{ display_limit: number }>(
+      `SELECT display_limit FROM settings WHERE id = 1`
+    );
+    const limit = Math.max(1, Math.min(100, Math.round(limitRow?.display_limit ?? DEFAULT_ARCHIVE_AFTER_CORRECT)));
+    const now = Date.now();
+    await db.runAsync(
+      `UPDATE cards SET status = 'active', updated_at = ?
+       WHERE status = 'archived' AND times_correct < ?`,
+      now,
+      limit
+    );
+    await db.runAsync(
+      `UPDATE cards SET status = 'archived', updated_at = ?
+       WHERE status = 'active' AND times_correct >= ?`,
+      now,
+      limit
+    );
+  }
+
+  await db.execAsync(`PRAGMA user_version = ${DATA_VERSION}`);
 }
 
 async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
@@ -184,4 +227,4 @@ async function ensureCardsColumns(db: SQLiteDatabase): Promise<void> {
   }
 }
 
-export { DEFAULT_DISPLAY_LIMIT };
+export { DEFAULT_ARCHIVE_AFTER_CORRECT };

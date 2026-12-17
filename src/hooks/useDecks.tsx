@@ -14,7 +14,7 @@ import * as decksDb from '@/src/db/decks';
 import {
   getSettings,
   setActiveDeckId,
-  setDisplayLimit as saveDisplayLimit,
+  setArchiveAfterCorrect as saveArchiveAfterCorrect,
   setModeWeights as saveModeWeights,
 } from '@/src/db/settings';
 import type { Deck, NewDeck } from '@/src/db/types';
@@ -23,14 +23,14 @@ import { DEFAULT_MODE_WEIGHTS, type ModeWeights } from '@/src/study/studyFormat'
 type DecksContextValue = {
   decks: Deck[];
   activeDeck: Deck | null;
-  displayLimit: number;
+  archiveAfterCorrect: number;
   loading: boolean;
   refresh: () => Promise<void>;
   create: (input: NewDeck) => Promise<Deck>;
   update: (id: string, input: NewDeck) => Promise<void>;
   remove: (id: string) => Promise<void>;
   select: (id: string) => Promise<void>;
-  setDisplayLimit: (value: number) => Promise<void>;
+  setArchiveAfterCorrect: (value: number) => Promise<void>;
   /** How often each study format appears. */
   modeWeights: ModeWeights;
   setModeWeights: (value: ModeWeights) => Promise<void>;
@@ -42,7 +42,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [activeDeck, setActiveDeck] = useState<Deck | null>(null);
-  const [displayLimit, setDisplayLimitState] = useState(10);
+  const [archiveAfterCorrect, setArchiveAfterCorrectState] = useState(10);
   const [modeWeights, setModeWeightsState] = useState<ModeWeights>(DEFAULT_MODE_WEIGHTS);
   const [loading, setLoading] = useState(true);
 
@@ -54,7 +54,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
         getSettings(db),
       ]);
       setDecks(allDecks);
-      setDisplayLimitState(settings.displayLimit);
+      setArchiveAfterCorrectState(settings.archiveAfterCorrect);
       setModeWeightsState(settings.modeWeights);
 
       let current: Deck | null = null;
@@ -122,12 +122,12 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db, refresh]
   );
 
-  const setDisplayLimit = useCallback(
+  const setArchiveAfterCorrect = useCallback(
     async (value: number) => {
       const clamped = Math.max(1, Math.min(100, Math.round(value)));
-      await saveDisplayLimit(db, clamped);
-      await cardsDb.reconcileStatusesForDisplayLimit(db, clamped);
-      setDisplayLimitState(clamped);
+      await saveArchiveAfterCorrect(db, clamped);
+      await cardsDb.reconcileArchiveStatuses(db, clamped);
+      setArchiveAfterCorrectState(clamped);
     },
     [db]
   );
@@ -143,28 +143,28 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     () => ({
       decks,
       activeDeck,
-      displayLimit,
+      archiveAfterCorrect,
       loading,
       refresh,
       create,
       update,
       remove,
       select,
-      setDisplayLimit,
+      setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
     }),
     [
       decks,
       activeDeck,
-      displayLimit,
+      archiveAfterCorrect,
       loading,
       refresh,
       create,
       update,
       remove,
       select,
-      setDisplayLimit,
+      setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
     ]

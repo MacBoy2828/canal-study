@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { sanitizeModeWeights, type ModeWeights } from '@/src/study/studyFormat';
 
-import { DEFAULT_DISPLAY_LIMIT } from './schema';
+import { DEFAULT_ARCHIVE_AFTER_CORRECT } from './schema';
 import type { Settings } from './types';
 
 export const DEFAULT_REMINDER_HOUR = 19;
@@ -34,7 +34,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
      FROM settings WHERE id = 1`
   );
   return {
-    displayLimit: row?.display_limit ?? DEFAULT_DISPLAY_LIMIT,
+    archiveAfterCorrect: row?.display_limit ?? DEFAULT_ARCHIVE_AFTER_CORRECT,
     activeDeckId: row?.active_deck_id ?? null,
     reminderEnabled: (row?.reminder_enabled ?? 0) === 1,
     reminderHour: clampHour(row?.reminder_hour ?? DEFAULT_REMINDER_HOUR),
@@ -47,11 +47,11 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   };
 }
 
-export async function setDisplayLimit(
+export async function setArchiveAfterCorrect(
   db: SQLiteDatabase,
-  displayLimit: number
+  archiveAfterCorrect: number
 ): Promise<void> {
-  const clamped = Math.max(1, Math.min(100, Math.round(displayLimit)));
+  const clamped = Math.max(1, Math.min(100, Math.round(archiveAfterCorrect)));
   await db.runAsync(
     `UPDATE settings SET display_limit = ? WHERE id = 1`,
     clamped

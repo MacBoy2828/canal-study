@@ -24,7 +24,7 @@ export type Flashcard = {
 };
 
 export type Settings = {
-  displayLimit: number;
+  archiveAfterCorrect: number;
   activeDeckId: string | null;
   reminderEnabled: boolean;
   reminderHour: number;
