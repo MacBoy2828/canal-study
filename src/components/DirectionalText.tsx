@@ -37,7 +37,6 @@ function renderSpans(
   lineDir: 'ltr' | 'rtl'
 ) {
   return spans.map((span, index) => {
-    const spanDir = span.dir ?? lineDir;
     return (
       <Text
         key={`${index}-${span.text.slice(0, 8)}`}

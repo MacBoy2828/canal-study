@@ -28,7 +28,6 @@ expo-env.d.ts
 
 # macOS
 .DS_Store
-*.pem
 
 # local env files
 .env*.local
@@ -44,12 +43,9 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# generated native folders
-/android
-/ios
 .cursor/*
 !.cursor/rules/
 !.cursor/rules/**
-AGENTS.md
-CLAUDE.md
-.claude/
+# Personal Claude Code settings (AGENTS.md, CLAUDE.md and the shared
+# .claude/settings.json are tracked on purpose)
+.claude/settings.local.json
