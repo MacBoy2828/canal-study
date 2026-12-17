@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
-  FlatList,
   Linking,
   Platform,
   Pressable,
@@ -17,6 +16,7 @@ import DateTimePicker, {
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { useSQLiteContext } from 'expo-sqlite';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import {
   exportCsv,
@@ -51,6 +51,9 @@ import {
   type StudyFormat,
 } from '@/src/study/studyFormat';
 import { useUpdate } from '@/src/updates/UpdateProvider';
+
+/** Space kept between the focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 24;
 
 const MODE_LABELS: Record<StudyFormat, string> = {
   flashcard: 'Flashcard',
@@ -328,278 +331,281 @@ export default function SettingsScreen() {
   return (
     <ScreenBackground>
       <BrandHeader subtitle="Languages & preferences" />
-      <FlatList
-        data={decks}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={
-          <View style={styles.headerBlock}>
-            <Surface delay={40}>
-              <Text style={styles.title}>About</Text>
-              <Text style={styles.versionLine}>
-                Canal Study {localVersion}
-                {buildNumber ? ` · build ${buildNumber}` : ''}
+      {/*
+        Keyboard-aware (edge-to-edge Android no longer shrinks the screen for
+        the keyboard) and a plain scroll view: there are only a few pairs.
+      */}
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.list}
+        bottomOffset={KEYBOARD_GAP}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerBlock}>
+          <Surface delay={40}>
+            <Text style={styles.title}>About</Text>
+            <Text style={styles.versionLine}>
+              Canal Study {localVersion}
+              {buildNumber ? ` · build ${buildNumber}` : ''}
+            </Text>
+            <Text style={styles.copy}>
+              Open-source flashcards for any language pair. Source code and
+              releases are on GitHub.
+            </Text>
+            <PressableScale onPress={openGitHub} style={styles.secondaryButton}>
+              <Text style={styles.secondaryButtonText}>
+                github.com/MacBoy2828/canal-study
               </Text>
-              <Text style={styles.copy}>
-                Open-source flashcards for any language pair. Source code and
-                releases are on GitHub.
+            </PressableScale>
+            <PressableScale
+              onPress={() => void checkForUpdate({ interactive: true })}
+              disabled={checking}
+              style={[styles.button, checking && styles.buttonDisabled]}
+            >
+              <Text style={styles.buttonText}>
+                {status === 'checking'
+                  ? 'Checking…'
+                  : status === 'downloading'
+                    ? 'Downloading…'
+                    : 'Check for updates'}
               </Text>
-              <PressableScale onPress={openGitHub} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>
-                  github.com/MacBoy2828/canal-study
-                </Text>
-              </PressableScale>
-              <PressableScale
-                onPress={() => void checkForUpdate({ interactive: true })}
-                disabled={checking}
-                style={[styles.button, checking && styles.buttonDisabled]}
-              >
-                <Text style={styles.buttonText}>
-                  {status === 'checking'
-                    ? 'Checking…'
-                    : status === 'downloading'
-                      ? 'Downloading…'
-                      : 'Check for updates'}
-                </Text>
-              </PressableScale>
-            </Surface>
+            </PressableScale>
+          </Surface>
 
-            <Surface delay={100}>
-              <Text style={styles.title}>New language pair</Text>
-              <Text style={styles.copy}>
-                Source is what you are learning. Destination is how you
-                translate or define it. Study mixes both directions.
-              </Text>
-              <Text style={styles.label}>Source language</Text>
-              <TextInput
-                value={sourceLanguage}
-                onChangeText={setSourceLanguage}
-                placeholder="e.g. Spanish"
-                placeholderTextColor={colors.tabInactive}
-                style={styles.input}
-                autoCapitalize="words"
-              />
-              <Text style={styles.label}>Destination language</Text>
-              <TextInput
-                value={destinationLanguage}
-                onChangeText={setDestinationLanguage}
-                placeholder="e.g. English"
-                placeholderTextColor={colors.tabInactive}
-                style={styles.input}
-                autoCapitalize="words"
-              />
-              <PressableScale
-                onPress={() => void onCreateDeck()}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>Add language pair</Text>
-              </PressableScale>
-            </Surface>
+          <Surface delay={100}>
+            <Text style={styles.title}>New language pair</Text>
+            <Text style={styles.copy}>
+              Source is what you are learning. Destination is how you
+              translate or define it. Study mixes both directions.
+            </Text>
+            <Text style={styles.label}>Source language</Text>
+            <TextInput
+              value={sourceLanguage}
+              onChangeText={setSourceLanguage}
+              placeholder="e.g. Spanish"
+              placeholderTextColor={colors.tabInactive}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <Text style={styles.label}>Destination language</Text>
+            <TextInput
+              value={destinationLanguage}
+              onChangeText={setDestinationLanguage}
+              placeholder="e.g. English"
+              placeholderTextColor={colors.tabInactive}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <PressableScale
+              onPress={() => void onCreateDeck()}
+              style={styles.button}
+            >
+              <Text style={styles.buttonText}>Add language pair</Text>
+            </PressableScale>
+          </Surface>
 
-            <Surface delay={160}>
-              <Text style={styles.title}>Archive after correct answers</Text>
-              <Text style={styles.copy}>
-                A card moves to the archive once you have answered it
-                correctly this many times. Cards you keep getting wrong stay
-                in Study. This applies to all language pairs. Raising the
-                number brings archived cards back to Study if they are below
-                it; lowering it archives cards that already reach it.
+          <Surface delay={160}>
+            <Text style={styles.title}>Archive after correct answers</Text>
+            <Text style={styles.copy}>
+              A card moves to the archive once you have answered it
+              correctly this many times. Cards you keep getting wrong stay
+              in Study. This applies to all language pairs. Raising the
+              number brings archived cards back to Study if they are below
+              it; lowering it archives cards that already reach it.
+            </Text>
+            <TextInput
+              value={limitValue}
+              onChangeText={setLimitValue}
+              keyboardType="number-pad"
+              style={styles.input}
+            />
+            <PressableScale
+              onPress={() => void onSaveLimit()}
+              style={styles.button}
+            >
+              <Text style={styles.buttonText}>
+                {limitSaved ? 'Saved' : 'Save limit'}
               </Text>
-              <TextInput
-                value={limitValue}
-                onChangeText={setLimitValue}
-                keyboardType="number-pad"
-                style={styles.input}
-              />
-              <PressableScale
-                onPress={() => void onSaveLimit()}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>
-                  {limitSaved ? 'Saved' : 'Save limit'}
-                </Text>
-              </PressableScale>
-            </Surface>
+            </PressableScale>
+          </Surface>
 
-            <Surface delay={180}>
-              <Text style={styles.title}>Study modes</Text>
-              <Text style={styles.copy}>
-                How often each kind of question appears. Set one to 0 to turn
-                it off. Multiple choice needs at least 4 cards in a pair;
-                until then its share goes to the other modes.
-              </Text>
-              {STUDY_FORMATS.map((format) => {
-                const weight = modeWeights[format];
-                const canLower = weight > 0 && !(weight === 1 && enabledModes === 1);
-                const canRaise = weight < MODE_WEIGHT_MAX;
-                return (
-                  <View key={format} style={styles.modeRow}>
-                    <View style={styles.modeText}>
-                      <Text style={styles.modeLabel}>{MODE_LABELS[format]}</Text>
-                      <Text style={styles.modeShare}>
-                        {weight === 0 ? 'Off' : `About ${shares[format]}%`}
-                      </Text>
-                    </View>
-                    <PressableScale
-                      onPress={() => changeModeWeight(format, -1)}
-                      disabled={!canLower}
-                      style={[styles.stepper, !canLower && styles.buttonDisabled]}
-                      accessibilityLabel={`Less ${MODE_LABELS[format]}`}
-                    >
-                      <Text style={styles.stepperText}>−</Text>
-                    </PressableScale>
-                    <Text style={styles.modeWeight}>{weight}</Text>
-                    <PressableScale
-                      onPress={() => changeModeWeight(format, 1)}
-                      disabled={!canRaise}
-                      style={[styles.stepper, !canRaise && styles.buttonDisabled]}
-                      accessibilityLabel={`More ${MODE_LABELS[format]}`}
-                    >
-                      <Text style={styles.stepperText}>+</Text>
-                    </PressableScale>
+          <Surface delay={180}>
+            <Text style={styles.title}>Study modes</Text>
+            <Text style={styles.copy}>
+              How often each kind of question appears. Set one to 0 to turn
+              it off. Multiple choice needs at least 4 cards in a pair;
+              until then its share goes to the other modes.
+            </Text>
+            {STUDY_FORMATS.map((format) => {
+              const weight = modeWeights[format];
+              const canLower = weight > 0 && !(weight === 1 && enabledModes === 1);
+              const canRaise = weight < MODE_WEIGHT_MAX;
+              return (
+                <View key={format} style={styles.modeRow}>
+                  <View style={styles.modeText}>
+                    <Text style={styles.modeLabel}>{MODE_LABELS[format]}</Text>
+                    <Text style={styles.modeShare}>
+                      {weight === 0 ? 'Off' : `About ${shares[format]}%`}
+                    </Text>
                   </View>
-                );
-              })}
-            </Surface>
-            {Platform.OS !== 'web' ? (
-              <Surface delay={200}>
-                <Text style={styles.title}>Backup & import</Text>
-                <Text style={styles.copy}>
-                  JSON is a full backup: every card, including archived ones
-                  and their counters. CSV holds one pair as source,
-                  translation, example. Importing skips cards you already
-                  have (same word and translation).
-                </Text>
-                <PressableScale
-                  onPress={() => void runExport('all')}
-                  disabled={backupBusy || decks.length === 0}
-                  style={[
-                    styles.button,
-                    (backupBusy || decks.length === 0) && styles.buttonDisabled,
-                  ]}
-                >
-                  <Text style={styles.buttonText}>Export all pairs (JSON)</Text>
-                </PressableScale>
-                {activeDeck ? (
-                  <View style={styles.backupRow}>
-                    <PressableScale
-                      onPress={() => void runExport('pair-json')}
-                      disabled={backupBusy}
-                      style={[styles.secondaryButton, styles.backupHalf]}
-                    >
-                      <Text style={styles.secondaryButtonText}>
-                        This pair · JSON
-                      </Text>
-                    </PressableScale>
-                    <PressableScale
-                      onPress={() => void runExport('pair-csv')}
-                      disabled={backupBusy}
-                      style={[styles.secondaryButton, styles.backupHalf]}
-                    >
-                      <Text style={styles.secondaryButtonText}>
-                        This pair · CSV
-                      </Text>
-                    </PressableScale>
-                  </View>
-                ) : null}
-                <PressableScale
-                  onPress={() => void runImport()}
-                  disabled={backupBusy}
-                  style={[styles.secondaryButton, backupBusy && styles.buttonDisabled]}
-                >
-                  <Text style={styles.secondaryButtonText}>
-                    {backupBusy ? 'Working…' : 'Import JSON or CSV file'}
-                  </Text>
-                </PressableScale>
-                {activeDeck ? (
-                  <Text style={styles.hintSmall}>
-                    CSV files are imported into {deckLabel(activeDeck)}.
-                  </Text>
-                ) : null}
-              </Surface>
-            ) : null}
-            {Platform.OS !== 'web' ? (
-              <Surface delay={220}>
-                <Text style={styles.title}>Daily reminder</Text>
-                <Text style={styles.copy}>
-                  {reminder.available
-                    ? 'Get a local notification each day at the time you choose, even when the app is closed. On newer Android phones, allow Alarms & reminders for Canal Study so it is not delayed.'
-                    : 'Daily reminders are not available in Expo Go. Install the Canal Study APK (or a development build) to schedule them.'}
-                </Text>
-                <View style={styles.reminderRow}>
-                  <Text style={styles.reminderLabel}>Remind me to study</Text>
-                  <Switch
-                    value={reminder.enabled}
-                    onValueChange={(value) => void onToggleReminder(value)}
-                    disabled={
-                      !reminder.available ||
-                      reminder.loading ||
-                      reminder.busy
-                    }
-                    trackColor={{
-                      false: colors.mistDeep,
-                      true: colors.orangeSoft,
-                    }}
-                    thumbColor={
-                      reminder.enabled ? colors.orange : colors.white
-                    }
-                  />
-                </View>
-                <PressableScale
-                  onPress={openTimePicker}
-                  disabled={
-                    !reminder.available || reminder.loading || reminder.busy
-                  }
-                  style={styles.secondaryButton}
-                >
-                  <Text style={styles.secondaryButtonText}>
-                    Reminder time · {reminder.timeLabel}
-                  </Text>
-                </PressableScale>
-                {showTimePicker ? (
-                  <DateTimePicker
-                    value={reminderPickerDate}
-                    mode="time"
-                    is24Hour
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={onReminderTimeChange}
-                  />
-                ) : null}
-                {Platform.OS === 'ios' && showTimePicker ? (
                   <PressableScale
-                    onPress={() => void confirmIosTime()}
-                    style={styles.button}
+                    onPress={() => changeModeWeight(format, -1)}
+                    disabled={!canLower}
+                    style={[styles.stepper, !canLower && styles.buttonDisabled]}
+                    accessibilityLabel={`Less ${MODE_LABELS[format]}`}
                   >
-                    <Text style={styles.buttonText}>Done</Text>
+                    <Text style={styles.stepperText}>−</Text>
                   </PressableScale>
-                ) : null}
-              </Surface>
-            ) : null}
-
-            <Text style={styles.sectionTitle}>Your language pairs</Text>
-            {decks.length === 0 ? (
-              <Text style={styles.emptyPairs}>
-                No pairs yet. Create one above to start adding cards.
+                  <Text style={styles.modeWeight}>{weight}</Text>
+                  <PressableScale
+                    onPress={() => changeModeWeight(format, 1)}
+                    disabled={!canRaise}
+                    style={[styles.stepper, !canRaise && styles.buttonDisabled]}
+                    accessibilityLabel={`More ${MODE_LABELS[format]}`}
+                  >
+                    <Text style={styles.stepperText}>+</Text>
+                  </PressableScale>
+                </View>
+              );
+            })}
+          </Surface>
+          {Platform.OS !== 'web' ? (
+            <Surface delay={200}>
+              <Text style={styles.title}>Backup & import</Text>
+              <Text style={styles.copy}>
+                JSON is a full backup: every card, including archived ones
+                and their counters. CSV holds one pair as source,
+                translation, example. Importing skips cards you already
+                have (same word and translation).
               </Text>
-            ) : null}
-          </View>
-        }
-        renderItem={({ item }) => (
+              <PressableScale
+                onPress={() => void runExport('all')}
+                disabled={backupBusy || decks.length === 0}
+                style={[
+                  styles.button,
+                  (backupBusy || decks.length === 0) && styles.buttonDisabled,
+                ]}
+              >
+                <Text style={styles.buttonText}>Export all pairs (JSON)</Text>
+              </PressableScale>
+              {activeDeck ? (
+                <View style={styles.backupRow}>
+                  <PressableScale
+                    onPress={() => void runExport('pair-json')}
+                    disabled={backupBusy}
+                    style={[styles.secondaryButton, styles.backupHalf]}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      This pair · JSON
+                    </Text>
+                  </PressableScale>
+                  <PressableScale
+                    onPress={() => void runExport('pair-csv')}
+                    disabled={backupBusy}
+                    style={[styles.secondaryButton, styles.backupHalf]}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      This pair · CSV
+                    </Text>
+                  </PressableScale>
+                </View>
+              ) : null}
+              <PressableScale
+                onPress={() => void runImport()}
+                disabled={backupBusy}
+                style={[styles.secondaryButton, backupBusy && styles.buttonDisabled]}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  {backupBusy ? 'Working…' : 'Import JSON or CSV file'}
+                </Text>
+              </PressableScale>
+              {activeDeck ? (
+                <Text style={styles.hintSmall}>
+                  CSV files are imported into {deckLabel(activeDeck)}.
+                </Text>
+              ) : null}
+            </Surface>
+          ) : null}
+          {Platform.OS !== 'web' ? (
+            <Surface delay={220}>
+              <Text style={styles.title}>Daily reminder</Text>
+              <Text style={styles.copy}>
+                {reminder.available
+                  ? 'Get a local notification each day at the time you choose, even when the app is closed. On newer Android phones, allow Alarms & reminders for Canal Study so it is not delayed.'
+                  : 'Daily reminders are not available in Expo Go. Install the Canal Study APK (or a development build) to schedule them.'}
+              </Text>
+              <View style={styles.reminderRow}>
+                <Text style={styles.reminderLabel}>Remind me to study</Text>
+                <Switch
+                  value={reminder.enabled}
+                  onValueChange={(value) => void onToggleReminder(value)}
+                  disabled={
+                    !reminder.available ||
+                    reminder.loading ||
+                    reminder.busy
+                  }
+                  trackColor={{
+                    false: colors.mistDeep,
+                    true: colors.orangeSoft,
+                  }}
+                  thumbColor={
+                    reminder.enabled ? colors.orange : colors.white
+                  }
+                />
+              </View>
+              <PressableScale
+                onPress={openTimePicker}
+                disabled={
+                  !reminder.available || reminder.loading || reminder.busy
+                }
+                style={styles.secondaryButton}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  Reminder time · {reminder.timeLabel}
+                </Text>
+              </PressableScale>
+              {showTimePicker ? (
+                <DateTimePicker
+                  value={reminderPickerDate}
+                  mode="time"
+                  is24Hour
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={onReminderTimeChange}
+                />
+              ) : null}
+              {Platform.OS === 'ios' && showTimePicker ? (
+                <PressableScale
+                  onPress={() => void confirmIosTime()}
+                  style={styles.button}
+                >
+                  <Text style={styles.buttonText}>Done</Text>
+                </PressableScale>
+              ) : null}
+            </Surface>
+          ) : null}
+
+          <Text style={styles.sectionTitle}>Your language pairs</Text>
+          {decks.length === 0 ? (
+            <Text style={styles.emptyPairs}>
+              No pairs yet. Create one above to start adding cards.
+            </Text>
+          ) : null}
+        </View>
+        {decks.map((item) => (
           <PairRow
+            key={item.id}
             deck={item}
             active={item.id === activeDeck?.id}
             onSelect={() => void select(item.id)}
             onDelete={() => confirmDelete(item.id, deckLabel(item))}
             onRename={(input) => renamePair(item.id, input)}
           />
-        )}
-        ListFooterComponent={
-          <Text style={styles.about}>
-            Canal Study stores everything on this device. Cards belong to a
-            language pair, and study prompts go both ways.
-          </Text>
-        }
-        contentContainerStyle={styles.list}
-      />
+        ))}
+        <Text style={styles.about}>
+          Canal Study stores everything on this device. Cards belong to a
+          language pair, and study prompts go both ways.
+        </Text>
+      </KeyboardAwareScrollView>
       <Toast {...toast.props} />
     </ScreenBackground>
   );
