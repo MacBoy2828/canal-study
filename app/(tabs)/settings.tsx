@@ -35,7 +35,20 @@ import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
 import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import {
+  clampModeWeight,
+  modeShares,
+  MODE_WEIGHT_MAX,
+  STUDY_FORMATS,
+  type StudyFormat,
+} from '@/src/study/studyFormat';
 import { useUpdate } from '@/src/updates/UpdateProvider';
+
+const MODE_LABELS: Record<StudyFormat, string> = {
+  flashcard: 'Flashcard',
+  choice: 'Multiple choice',
+  typed: 'Type the answer',
+};
 
 const GITHUB_REPO_URL = 'https://github.com/MacBoy2828/canal-study';
 
@@ -49,7 +62,17 @@ export default function SettingsScreen() {
     select,
     setDisplayLimit,
     refresh: refreshDecks,
+    modeWeights,
+    setModeWeights,
   } = useDecks();
+  const shares = modeShares(modeWeights);
+  const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
+  const changeModeWeight = (format: StudyFormat, delta: number) => {
+    void setModeWeights({
+      ...modeWeights,
+      [format]: clampModeWeight(modeWeights[format] + delta),
+    });
+  };
   const db = useSQLiteContext();
   const [backupBusy, setBackupBusy] = useState(false);
   const { checkForUpdate, localVersion, status } = useUpdate();
@@ -351,6 +374,46 @@ export default function SettingsScreen() {
               </PressableScale>
             </Surface>
 
+            <Surface delay={180}>
+              <Text style={styles.title}>Study modes</Text>
+              <Text style={styles.copy}>
+                How often each kind of question appears. Set one to 0 to turn
+                it off. Multiple choice needs at least 4 cards in a pair;
+                until then its share goes to the other modes.
+              </Text>
+              {STUDY_FORMATS.map((format) => {
+                const weight = modeWeights[format];
+                const canLower = weight > 0 && !(weight === 1 && enabledModes === 1);
+                const canRaise = weight < MODE_WEIGHT_MAX;
+                return (
+                  <View key={format} style={styles.modeRow}>
+                    <View style={styles.modeText}>
+                      <Text style={styles.modeLabel}>{MODE_LABELS[format]}</Text>
+                      <Text style={styles.modeShare}>
+                        {weight === 0 ? 'Off' : `About ${shares[format]}%`}
+                      </Text>
+                    </View>
+                    <PressableScale
+                      onPress={() => changeModeWeight(format, -1)}
+                      disabled={!canLower}
+                      style={[styles.stepper, !canLower && styles.buttonDisabled]}
+                      accessibilityLabel={`Less ${MODE_LABELS[format]}`}
+                    >
+                      <Text style={styles.stepperText}>−</Text>
+                    </PressableScale>
+                    <Text style={styles.modeWeight}>{weight}</Text>
+                    <PressableScale
+                      onPress={() => changeModeWeight(format, 1)}
+                      disabled={!canRaise}
+                      style={[styles.stepper, !canRaise && styles.buttonDisabled]}
+                      accessibilityLabel={`More ${MODE_LABELS[format]}`}
+                    >
+                      <Text style={styles.stepperText}>+</Text>
+                    </PressableScale>
+                  </View>
+                );
+              })}
+            </Surface>
             {Platform.OS !== 'web' ? (
               <Surface delay={200}>
                 <Text style={styles.title}>Backup & import</Text>
@@ -573,6 +636,46 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemi,
     fontSize: 17,
     color: colors.white,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  modeText: {
+    flex: 1,
+  },
+  modeLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  modeShare: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.slate,
+  },
+  stepper: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.paperEdge,
+    backgroundColor: colors.mistSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 20,
+    color: colors.ink,
+  },
+  modeWeight: {
+    width: 24,
+    textAlign: 'center',
+    fontFamily: fonts.bodySemi,
+    fontSize: 16,
+    color: colors.ink,
   },
   backupRow: {
     flexDirection: 'row',

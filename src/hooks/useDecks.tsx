@@ -15,8 +15,10 @@ import {
   getSettings,
   setActiveDeckId,
   setDisplayLimit as saveDisplayLimit,
+  setModeWeights as saveModeWeights,
 } from '@/src/db/settings';
 import type { Deck, NewDeck } from '@/src/db/types';
+import { DEFAULT_MODE_WEIGHTS, type ModeWeights } from '@/src/study/studyFormat';
 
 type DecksContextValue = {
   decks: Deck[];
@@ -29,6 +31,9 @@ type DecksContextValue = {
   remove: (id: string) => Promise<void>;
   select: (id: string) => Promise<void>;
   setDisplayLimit: (value: number) => Promise<void>;
+  /** How often each study format appears. */
+  modeWeights: ModeWeights;
+  setModeWeights: (value: ModeWeights) => Promise<void>;
 };
 
 const DecksContext = createContext<DecksContextValue | null>(null);
@@ -38,6 +43,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
   const [decks, setDecks] = useState<Deck[]>([]);
   const [activeDeck, setActiveDeck] = useState<Deck | null>(null);
   const [displayLimit, setDisplayLimitState] = useState(10);
+  const [modeWeights, setModeWeightsState] = useState<ModeWeights>(DEFAULT_MODE_WEIGHTS);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -49,6 +55,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       ]);
       setDecks(allDecks);
       setDisplayLimitState(settings.displayLimit);
+      setModeWeightsState(settings.modeWeights);
 
       let current: Deck | null = null;
       if (settings.activeDeckId) {
@@ -125,6 +132,13 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db]
   );
 
+  const setModeWeights = useCallback(
+    async (value: ModeWeights) => {
+      setModeWeightsState(await saveModeWeights(db, value));
+    },
+    [db]
+  );
+
   const value = useMemo(
     () => ({
       decks,
@@ -137,6 +151,8 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       remove,
       select,
       setDisplayLimit,
+      modeWeights,
+      setModeWeights,
     }),
     [
       decks,
@@ -149,6 +165,8 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       remove,
       select,
       setDisplayLimit,
+      modeWeights,
+      setModeWeights,
     ]
   );
 

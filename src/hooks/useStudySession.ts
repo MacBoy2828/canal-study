@@ -5,11 +5,20 @@ import { useSQLiteContext } from 'expo-sqlite';
 import * as cardsDb from '@/src/db/cards';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
+import { isRtlContent } from '@/src/i18n/rtl';
+import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
 import { selectNextCard } from '@/src/study/selectNextCard';
+import {
+  pickStudyFormat,
+  type ModeWeights,
+  type StudyFormat,
+} from '@/src/study/studyFormat';
 
-export type StudyFormat = 'flashcard' | 'choice';
+export type { StudyFormat } from '@/src/study/studyFormat';
 
 export type StudyPrompt = {
+  /** Unique per draw, so the UI resets even when the same card comes back. */
+  drawId: number;
   card: Flashcard;
   mode: StudyMode;
   format: StudyFormat;
@@ -20,6 +29,9 @@ export type StudyPrompt = {
   example: string;
   /** Shuffled options for multiple-choice prompts. */
   options?: string[];
+  /** Right-to-left scripts (Persian, Arabic, Hebrew) need RTL layout. */
+  promptRtl: boolean;
+  answerRtl: boolean;
 };
 
 function shuffle<T>(items: T[]): T[] {
@@ -47,10 +59,12 @@ function uniqueAnswers(values: string[], correct: string): string[] {
 }
 
 function buildPrompt(
+  drawId: number,
   card: Flashcard,
   mode: StudyMode,
   deck: Deck,
-  pool: Flashcard[]
+  pool: Flashcard[],
+  weights: ModeWeights
 ): StudyPrompt {
   const base =
     mode === 'source-to-dest'
@@ -67,8 +81,11 @@ function buildPrompt(
           answerLabel: deck.sourceLanguage,
         };
   const example = card.exampleText;
+  const direction = {
+    promptRtl: isRtlContent(base.prompt, base.promptLabel),
+    answerRtl: isRtlContent(base.answer, base.answerLabel),
+  };
 
-  const wantChoice = Math.random() < 0.25;
   const distractorPool = uniqueAnswers(
     pool.map((item) =>
       mode === 'source-to-dest' ? item.destinationText : item.sourceText
@@ -76,42 +93,54 @@ function buildPrompt(
     base.answer
   );
 
-  if (wantChoice && distractorPool.length >= 3) {
+  const format = pickStudyFormat(weights, distractorPool.length >= 3);
+
+  if (format === 'choice') {
     const distractors = shuffle(distractorPool).slice(0, 3);
     return {
+      drawId,
       card,
       mode,
-      format: 'choice',
+      format,
       ...base,
+      ...direction,
       example,
       options: shuffle([base.answer, ...distractors]),
     };
   }
 
   return {
+    drawId,
     card,
     mode,
-    format: 'flashcard',
+    format,
     ...base,
+    ...direction,
     example,
   };
 }
 
 export function useStudySession() {
   const db = useSQLiteContext();
-  const { activeDeck, displayLimit, select, decks } = useDecks();
+  const { activeDeck, displayLimit, select, decks, modeWeights } = useDecks();
   const [pool, setPool] = useState<Flashcard[]>([]);
   const [current, setCurrent] = useState<StudyPrompt | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
+  const [typedAnswer, setTypedAnswer] = useState<string | null>(null);
+  // Read through a ref so changing the setting does not redraw the current card.
+  const modeWeightsRef = useRef(modeWeights);
+  modeWeightsRef.current = modeWeights;
   const [loading, setLoading] = useState(true);
   const recentCardIdsRef = useRef<string[]>([]);
+  const drawCounterRef = useRef(0);
 
   const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
     if (!deck || cards.length === 0) {
       setCurrent(null);
       setRevealed(false);
       setPickedOption(null);
+      setTypedAnswer(null);
       return;
     }
     const card = selectNextCard(cards, recentCardIdsRef.current);
@@ -119,6 +148,7 @@ export function useStudySession() {
       setCurrent(null);
       setRevealed(false);
       setPickedOption(null);
+      setTypedAnswer(null);
       return;
     }
     recentCardIdsRef.current = [
@@ -127,9 +157,19 @@ export function useStudySession() {
     ].slice(-8);
     const mode: StudyMode =
       Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
-    setCurrent(buildPrompt(card, mode, deck, cards));
+    setCurrent(
+      buildPrompt(
+        ++drawCounterRef.current,
+        card,
+        mode,
+        deck,
+        cards,
+        modeWeightsRef.current
+      )
+    );
     setRevealed(false);
     setPickedOption(null);
+    setTypedAnswer(null);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -190,6 +230,21 @@ export function useStudySession() {
     await grade(correct);
   }, [current, grade, pickedOption]);
 
+  /** Checks a typed answer and reveals the comparison. */
+  const submitTyped = useCallback(
+    (text: string) => {
+      if (!current || current.format !== 'typed' || revealed) return;
+      setTypedAnswer(text);
+      setRevealed(true);
+    },
+    [current, revealed]
+  );
+
+  const typedComparison = useMemo<AnswerComparison | null>(() => {
+    if (!current || current.format !== 'typed' || typedAnswer === null) return null;
+    return compareAnswer(typedAnswer, current.answer);
+  }, [current, typedAnswer]);
+
   const progressLabel = useMemo(() => {
     if (!current) return '';
     return `${current.card.timesShown} / ${displayLimit}`;
@@ -210,6 +265,9 @@ export function useStudySession() {
     answerChoice,
     confirmChoice,
     pickedOption,
+    submitTyped,
+    typedAnswer,
+    typedComparison,
     refresh,
   };
 }

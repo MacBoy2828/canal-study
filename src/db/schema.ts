@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { DEFAULT_MODE_WEIGHTS } from '@/src/study/studyFormat';
+
 const DEFAULT_DISPLAY_LIMIT = 10;
 
 type ColumnInfo = { name: string };
@@ -79,6 +81,19 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
     await db.execAsync(
       `ALTER TABLE settings ADD COLUMN reminder_minute INTEGER NOT NULL DEFAULT 0`
     );
+  }
+  // How often each study format appears (relative weights, 0 = off).
+  const modeColumns = [
+    ['mode_weight_flashcard', DEFAULT_MODE_WEIGHTS.flashcard],
+    ['mode_weight_choice', DEFAULT_MODE_WEIGHTS.choice],
+    ['mode_weight_typed', DEFAULT_MODE_WEIGHTS.typed],
+  ] as const;
+  for (const [column, fallback] of modeColumns) {
+    if (!cols.includes(column)) {
+      await db.execAsync(
+        `ALTER TABLE settings ADD COLUMN ${column} INTEGER NOT NULL DEFAULT ${fallback}`
+      );
+    }
   }
 }
 

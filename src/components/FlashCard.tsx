@@ -3,7 +3,9 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { PressableScale } from '@/src/components/PressableScale';
+import { TypedAnswerFace } from '@/src/components/TypedAnswer';
 import type { StudyPrompt } from '@/src/hooks/useStudySession';
+import type { AnswerComparison } from '@/src/study/compareAnswer';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
 
 type Props = {
@@ -13,6 +15,9 @@ type Props = {
   pickedOption?: string | null;
   onReveal: () => void;
   onChoose?: (option: string) => void;
+  typedAnswer?: string | null;
+  typedComparison?: AnswerComparison | null;
+  onSubmitTyped?: (text: string) => void;
 };
 
 function sameText(a: string, b: string): boolean {
@@ -46,8 +51,12 @@ export function FlashCardFace({
   pickedOption,
   onReveal,
   onChoose,
+  typedAnswer = null,
+  typedComparison = null,
+  onSubmitTyped,
 }: Props) {
   const isChoice = prompt.format === 'choice' && !!prompt.options?.length;
+  const isTyped = prompt.format === 'typed';
   const choiceResolved = isChoice && revealed && !!pickedOption;
   const pickedCorrect =
     choiceResolved && pickedOption
@@ -57,21 +66,23 @@ export function FlashCardFace({
   return (
     <PressableScale
       onPress={
-        revealed || isChoice ? undefined : onReveal
+        revealed || isChoice || isTyped ? undefined : onReveal
       }
       style={styles.pressable}
       accessibilityLabel={
         isChoice && !revealed
           ? 'Choose the correct answer'
-          : revealed
+          : isTyped && !revealed
+            ? 'Type the answer'
+            : revealed
             ? 'Answer revealed'
             : 'Tap to reveal the answer'
       }
     >
-      <View style={[styles.card, isChoice && styles.cardChoice]}>
+      <View style={[styles.card, (isChoice || isTyped) && styles.cardChoice]}>
         <View style={styles.topRow}>
           <Text style={styles.mode}>
-            {isChoice ? 'Choice · ' : ''}
+            {isChoice ? 'Choice · ' : isTyped ? 'Type · ' : ''}
             {prompt.promptLabel} → {prompt.answerLabel}
           </Text>
           <View style={styles.progressChip}>
@@ -79,7 +90,17 @@ export function FlashCardFace({
           </View>
         </View>
 
-        {isChoice ? (
+        {isTyped ? (
+          <Animated.View key="typed" entering={FadeIn.duration(motion.snappy)}>
+            <TypedAnswerFace
+              prompt={prompt}
+              revealed={revealed}
+              typedAnswer={typedAnswer}
+              comparison={typedComparison}
+              onSubmit={(text) => onSubmitTyped?.(text)}
+            />
+          </Animated.View>
+        ) : isChoice ? (
           <Animated.View
             key="choice"
             entering={FadeIn.duration(motion.snappy)}

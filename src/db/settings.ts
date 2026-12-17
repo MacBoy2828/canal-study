@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { sanitizeModeWeights, type ModeWeights } from '@/src/study/studyFormat';
+
 import { DEFAULT_DISPLAY_LIMIT } from './schema';
 import type { Settings } from './types';
 
@@ -12,6 +14,9 @@ type SettingsRow = {
   reminder_enabled: number | null;
   reminder_hour: number | null;
   reminder_minute: number | null;
+  mode_weight_flashcard: number | null;
+  mode_weight_choice: number | null;
+  mode_weight_typed: number | null;
 };
 
 function clampHour(hour: number): number {
@@ -24,7 +29,8 @@ function clampMinute(minute: number): number {
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const row = await db.getFirstAsync<SettingsRow>(
-    `SELECT display_limit, active_deck_id, reminder_enabled, reminder_hour, reminder_minute
+    `SELECT display_limit, active_deck_id, reminder_enabled, reminder_hour, reminder_minute,
+            mode_weight_flashcard, mode_weight_choice, mode_weight_typed
      FROM settings WHERE id = 1`
   );
   return {
@@ -33,6 +39,11 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
     reminderEnabled: (row?.reminder_enabled ?? 0) === 1,
     reminderHour: clampHour(row?.reminder_hour ?? DEFAULT_REMINDER_HOUR),
     reminderMinute: clampMinute(row?.reminder_minute ?? DEFAULT_REMINDER_MINUTE),
+    modeWeights: sanitizeModeWeights({
+      flashcard: row?.mode_weight_flashcard ?? undefined,
+      choice: row?.mode_weight_choice ?? undefined,
+      typed: row?.mode_weight_typed ?? undefined,
+    }),
   };
 }
 
@@ -55,6 +66,22 @@ export async function setActiveDeckId(
     `UPDATE settings SET active_deck_id = ? WHERE id = 1`,
     deckId
   );
+}
+
+export async function setModeWeights(
+  db: SQLiteDatabase,
+  weights: ModeWeights
+): Promise<ModeWeights> {
+  const clean = sanitizeModeWeights(weights);
+  await db.runAsync(
+    `UPDATE settings
+     SET mode_weight_flashcard = ?, mode_weight_choice = ?, mode_weight_typed = ?
+     WHERE id = 1`,
+    clean.flashcard,
+    clean.choice,
+    clean.typed
+  );
+  return clean;
 }
 
 export async function setStudyReminder(
