@@ -52,15 +52,12 @@ export async function fetchLatestRelease(): Promise<LatestRelease | null> {
     return null;
   }
 
-  const apk =
-    release.assets.find(
-      (asset) => asset.name.toLowerCase() === config.apkAssetName.toLowerCase()
-    ) ??
-    release.assets.find((asset) => asset.name.toLowerCase().endsWith('.apk'));
+  // Only the exact file the release workflow uploads; never "any .apk".
+  const apk = release.assets.find((asset) => asset.name === config.apkAssetName);
 
   if (!apk?.browser_download_url) {
     throw new Error(
-      `No APK asset found on latest release. Expected "${config.apkAssetName}".`
+      `The latest release has no "${config.apkAssetName}" file. Try again later.`
     );
   }
 
