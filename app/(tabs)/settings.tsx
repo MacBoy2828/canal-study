@@ -303,6 +303,12 @@ export default function SettingsScreen() {
     if (result.createdDecks.length > 0) {
       lines.push(`New language pairs: ${result.createdDecks.join(', ')}`);
     }
+    if (result.historyAdded > 0 || result.historySkipped > 0) {
+      lines.push(
+        `Study history: ${result.historyAdded} answers added` +
+          (result.historySkipped > 0 ? `, ${result.historySkipped} already there` : '')
+      );
+    }
     if (result.format === 'csv' && activeDeck) {
       lines.unshift(`Into ${deckLabel(activeDeck)}`);
     }
@@ -513,7 +519,8 @@ export default function SettingsScreen() {
               <Text style={styles.title}>Backup & import</Text>
               <Text style={styles.copy}>
                 JSON is a full backup: every card, including archived ones
-                and their counters. CSV holds one pair as source,
+                and their counters, plus your study history (streaks and
+                charts). CSV holds one pair as source,
                 translation, example. Importing skips cards you already
                 have (same word and translation).
               </Text>
