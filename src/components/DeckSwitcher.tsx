@@ -9,7 +9,6 @@ type Props = {
   decks: Deck[];
   activeDeckId: string | null;
   onSelect: (id: string) => void;
-  light?: boolean;
 };
 
 export function DeckSwitcher({ decks, activeDeckId, onSelect }: Props) {

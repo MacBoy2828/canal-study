@@ -1,26 +1,34 @@
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { filterCards } from '@/src/cards/search';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { CardSearchBox, NoSearchMatches } from '@/src/components/CardSearch';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import { useArchivedCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
+import { isRtlLanguage } from '@/src/i18n/rtl';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
 
 export default function ArchiveScreen() {
   const { decks, activeDeck, select } = useDecks();
   const { cards, loading, restore } = useArchivedCards();
+  const [query, setQuery] = useState('');
+  const toast = useToast();
+  const filtered = useMemo(() => filterCards(cards, query), [cards, query]);
 
   if (!activeDeck) {
     return (
@@ -49,44 +57,80 @@ export default function ArchiveScreen() {
         <EmptyState
           image={require('../../assets/images/empty-archive.png')}
           title="Archive is empty"
-          message="Cards move here after they reach your display limit. You can restore them anytime."
+          message="Cards move here once you have answered them correctly enough times (see Settings). You can restore them anytime."
         />
       ) : (
-        <FlatList
-          data={cards}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item, index }) => (
-            <Animated.View
-              entering={FadeInDown.duration(motion.normal)
-                .delay(Math.min(index, 8) * 40)
-                .springify()
-                .damping(18)}
-              style={styles.row}
-            >
-              <View style={styles.main}>
-                <Text style={styles.source}>{item.sourceText}</Text>
-                <Text style={styles.destination}>{item.destinationText}</Text>
-                {item.exampleText ? (
-                  <Text style={styles.example} numberOfLines={2}>
-                    {item.exampleText}
-                  </Text>
-                ) : null}
-                <Text style={styles.meta}>
-                  Finished at {item.timesShown} shows · {item.timesCorrect}{' '}
-                  correct
-                </Text>
-              </View>
-              <PressableScale
-                onPress={() => void restore(item.id)}
-                style={styles.restore}
-              >
-                <Text style={styles.restoreText}>Restore</Text>
-              </PressableScale>
-            </Animated.View>
+        <>
+          <CardSearchBox
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search archive…"
+          />
+          {filtered.length === 0 ? (
+            <NoSearchMatches query={query} />
+          ) : (
+            <FlatList
+              data={filtered}
+              keyboardShouldPersistTaps="handled"
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.list}
+              renderItem={({ item, index }) => (
+                <Animated.View
+                  entering={FadeInDown.duration(motion.normal)
+                    .delay(Math.min(index, 8) * 40)
+                    .springify()
+                    .damping(18)}
+                  style={styles.row}
+                >
+                  <View style={styles.main}>
+                    <DirectionalText
+                      style={styles.source}
+                      language={activeDeck.sourceLanguage}
+                    >
+                      {item.sourceText}
+                    </DirectionalText>
+                    <DirectionalText
+                      style={styles.destination}
+                      language={activeDeck.destinationLanguage}
+                    >
+                      {item.destinationText}
+                    </DirectionalText>
+                    {item.exampleText ? (
+                      <DirectionalText
+                        style={styles.example}
+                        language={
+                          isRtlLanguage(activeDeck.destinationLanguage)
+                            ? activeDeck.destinationLanguage
+                            : activeDeck.sourceLanguage
+                        }
+                        rich
+                        numberOfLines={2}
+                      >
+                        {item.exampleText}
+                      </DirectionalText>
+                    ) : null}
+                    <Text style={styles.meta}>
+                      {item.timesCorrect} correct · shown {item.timesShown}{' '}
+                      times
+                    </Text>
+                  </View>
+                  <PressableScale
+                    onPress={() => {
+                      restore(item.id).catch((err) =>
+                        toast.showError('Couldn’t restore the card. Please try again.', err)
+                      );
+                    }}
+                    style={styles.restore}
+                  >
+                    <Text style={styles.restoreText}>Restore</Text>
+                  </PressableScale>
+                </Animated.View>
+              )}
+            />
           )}
-        />
+        </>
       )}
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }

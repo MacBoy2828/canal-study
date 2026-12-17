@@ -5,7 +5,11 @@ import { Platform } from 'react-native';
 
 export const STUDY_REMINDER_ID = 'canal-study-daily-reminder';
 export const STUDY_REMINDER_CHANNEL_ID = 'study-reminders';
-const ROLLING_DAYS = 14;
+/**
+ * Android: how many days of one-off reminders are kept scheduled ahead.
+ * The window is topped up whenever the app is opened or brought back.
+ */
+export const ROLLING_DAYS = 30;
 
 type NotificationsModule = typeof import('expo-notifications');
 
@@ -49,10 +53,14 @@ export function formatReminderTime(hour: number, minute: number): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-function nextOccurrences(hour: number, minute: number, count: number): Date[] {
+export function nextOccurrences(
+  hour: number,
+  minute: number,
+  count: number,
+  now: Date = new Date()
+): Date[] {
   const dates: Date[] = [];
-  const now = new Date();
-  const cursor = new Date();
+  const cursor = new Date(now.getTime());
   cursor.setSeconds(0, 0);
   cursor.setHours(hour, minute, 0, 0);
   if (cursor.getTime() <= now.getTime() + 15_000) {
@@ -160,12 +168,17 @@ export async function cancelStudyReminder(): Promise<void> {
 
 export async function scheduleStudyReminder(
   hour: number,
-  minute: number
+  minute: number,
+  options: { prompt?: boolean } = {}
 ): Promise<boolean> {
   const Notifications = loadNotifications();
   if (!Notifications) return false;
 
-  const granted = await requestNotificationPermission();
+  // Background refreshes must not pop a permission dialog.
+  const granted =
+    options.prompt === false
+      ? await getNotificationPermissionGranted()
+      : await requestNotificationPermission();
   if (!granted) return false;
 
   await ensureAndroidChannel();
@@ -180,51 +193,65 @@ export async function scheduleStudyReminder(
       : {}),
   };
 
-  // Rolling exact DATE triggers are more reliable on Android than a single
-  // DAILY trigger when the OS delays inexact alarms until the next wake.
-  const dates = nextOccurrences(hour, minute, ROLLING_DAYS);
-  await Promise.all(
-    dates.map((date, index) =>
-      Notifications.scheduleNotificationAsync({
-        identifier: `${STUDY_REMINDER_ID}-${index}`,
-        content,
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date,
-          ...(Platform.OS === 'android'
-            ? { channelId: STUDY_REMINDER_CHANNEL_ID }
-            : {}),
-        },
-      })
-    )
-  );
-
-  // Keep a DAILY backup for platforms that honor it well (especially iOS).
-  await Notifications.scheduleNotificationAsync({
-    identifier: STUDY_REMINDER_ID,
-    content,
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour,
-      minute,
-      ...(Platform.OS === 'android'
-        ? { channelId: STUDY_REMINDER_CHANNEL_ID }
-        : {}),
-    },
-  });
+  // Exactly one kind of trigger per platform. Scheduling both a one-off
+  // and a repeating reminder for the same minute made Android show two.
+  if (Platform.OS === 'android') {
+    // One-off exact DATE triggers fire more reliably on Android than a
+    // repeating DAILY trigger, which the OS may delay until the next wake.
+    const dates = nextOccurrences(hour, minute, ROLLING_DAYS);
+    await Promise.all(
+      dates.map((date, index) =>
+        Notifications.scheduleNotificationAsync({
+          identifier: `${STUDY_REMINDER_ID}-${index}`,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date,
+            channelId: STUDY_REMINDER_CHANNEL_ID,
+          },
+        })
+      )
+    );
+  } else {
+    // iOS keeps repeating triggers reliably (and caps pending ones at 64).
+    await Notifications.scheduleNotificationAsync({
+      identifier: STUDY_REMINDER_ID,
+      content,
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
+      },
+    });
+  }
 
   return true;
 }
 
-export async function syncStudyReminder(options: {
+let syncQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Cancels and re-creates the reminder schedule. Calls run one at a time so
+ * two screens refreshing together cannot interleave cancel and schedule.
+ * Pass `prompt: false` for background refreshes (no permission dialog).
+ */
+export function syncStudyReminder(options: {
   enabled: boolean;
   hour: number;
   minute: number;
+  prompt?: boolean;
 }): Promise<boolean> {
-  if (!areStudyRemindersAvailable()) return false;
-  if (!options.enabled) {
-    await cancelStudyReminder();
-    return true;
-  }
-  return scheduleStudyReminder(options.hour, options.minute);
+  const run = async (): Promise<boolean> => {
+    if (!areStudyRemindersAvailable()) return false;
+    if (!options.enabled) {
+      await cancelStudyReminder();
+      return true;
+    }
+    return scheduleStudyReminder(options.hour, options.minute, {
+      prompt: options.prompt,
+    });
+  };
+  const result = syncQueue.then(run, run);
+  syncQueue = result.catch(() => undefined);
+  return result;
 }

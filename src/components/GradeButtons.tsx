@@ -8,6 +8,10 @@ type GradeProps = {
   visible: boolean;
   onWrong: () => void;
   onCorrect: () => void;
+  /** Defaults to "Wrong". */
+  wrongLabel?: string;
+  /** Defaults to "Correct". */
+  correctLabel?: string;
   onContinue?: never;
 };
 
@@ -16,6 +20,8 @@ type ContinueProps = {
   onContinue: () => void;
   onWrong?: never;
   onCorrect?: never;
+  wrongLabel?: never;
+  correctLabel?: never;
 };
 
 type Props = GradeProps | ContinueProps;
@@ -50,14 +56,14 @@ export function GradeButtons(props: Props) {
         style={[styles.button, styles.wrong]}
         accessibilityLabel="Mark as wrong"
       >
-        <Text style={styles.label}>Wrong</Text>
+        <Text style={styles.label}>{props.wrongLabel ?? 'Wrong'}</Text>
       </PressableScale>
       <PressableScale
         onPress={props.onCorrect}
         style={[styles.button, styles.correct]}
         accessibilityLabel="Mark as correct"
       >
-        <Text style={styles.label}>Correct</Text>
+        <Text style={styles.label}>{props.correctLabel ?? 'Correct'}</Text>
       </PressableScale>
     </Animated.View>
   );

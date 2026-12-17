@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Bump Canal Study versions in app.json + package.json.
- * Usage: node scripts/bump-version.cjs [patch|minor|major|x.y.z]
+ * Usage: node scripts/bump-version.cjs [patch|minor|major|x.y.z] [--dry-run]
+ *
+ * --dry-run prints only the next version and changes no files.
  */
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +12,9 @@ const root = path.join(__dirname, '..');
 const appPath = path.join(root, 'app.json');
 const pkgPath = path.join(root, 'package.json');
 
-const arg = (process.argv[2] || 'patch').trim();
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+const arg = (args.find((a) => !a.startsWith('--')) || 'patch').trim();
 const app = JSON.parse(fs.readFileSync(appPath, 'utf8'));
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
@@ -35,9 +39,14 @@ if (/^\d+\.\d+\.\d+$/.test(arg) || /^v\d+\.\d+\.\d+$/i.test(arg)) {
   else if (arg === 'minor') next = format([major, minor + 1, 0]);
   else if (arg === 'patch') next = format([major, minor, patch + 1]);
   else {
-    console.error('Usage: node scripts/bump-version.cjs [patch|minor|major|x.y.z]');
+    console.error('Usage: node scripts/bump-version.cjs [patch|minor|major|x.y.z] [--dry-run]');
     process.exit(1);
   }
+}
+
+if (dryRun) {
+  console.log(next);
+  process.exit(0);
 }
 
 const versionCode = Number(app.expo?.android?.versionCode || 0) + 1;

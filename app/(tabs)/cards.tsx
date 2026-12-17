@@ -1,53 +1,63 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { filterCards } from '@/src/cards/search';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { CardSearchBox, NoSearchMatches } from '@/src/components/CardSearch';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
+import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import type { Flashcard } from '@/src/db/types';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
+import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
 import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
 
-function matchesQuery(card: Flashcard, query: string): boolean {
-  const q = query.trim().toLocaleLowerCase();
-  if (!q) return true;
-  return (
-    card.sourceText.toLocaleLowerCase().includes(q) ||
-    card.destinationText.toLocaleLowerCase().includes(q) ||
-    card.exampleText.toLocaleLowerCase().includes(q)
-  );
-}
+/** Space kept between the focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 24;
 
 export default function CardsScreen() {
   const insets = useSafeAreaInsets();
-  const { decks, activeDeck, select, displayLimit } = useDecks();
+  const { decks, activeDeck, select, archiveAfterCorrect } = useDecks();
   const { cards, loading, update, remove } = useActiveCards();
   const [query, setQuery] = useState('');
+  const toast = useToast();
   const [editing, setEditing] = useState<Flashcard | null>(null);
   const [sourceText, setSourceText] = useState('');
   const [destinationText, setDestinationText] = useState('');
   const [exampleText, setExampleText] = useState('');
 
+  const closeEdit = useCallback(() => setEditing(null), []);
+
+  // The editor is not a <Modal>, so handle the Android back button here.
+  useEffect(() => {
+    if (!editing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeEdit();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing, closeEdit]);
+
   const filtered = useMemo(
-    () => cards.filter((card) => matchesQuery(card, query)),
+    () => filterCards(cards, query),
     [cards, query]
   );
 
@@ -64,8 +74,13 @@ export default function CardsScreen() {
       Alert.alert('Missing fields', 'Both sides of the card are required.');
       return;
     }
-    await update(editing.id, { sourceText, destinationText, exampleText });
-    setEditing(null);
+    try {
+      await update(editing.id, { sourceText, destinationText, exampleText });
+      setEditing(null);
+    } catch (err) {
+      // Keep the editor open with the text so nothing is lost.
+      toast.showError('Couldn’t save your changes. Please try again.', err);
+    }
   };
 
   const confirmDelete = (card: Flashcard) => {
@@ -74,7 +89,11 @@ export default function CardsScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => void remove(card.id),
+        onPress: () => {
+          remove(card.id).catch((err) =>
+            toast.showError('Couldn’t delete the card. Please try again.', err)
+          );
+        },
       },
     ]);
   };
@@ -110,21 +129,9 @@ export default function CardsScreen() {
         />
       ) : (
         <>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search cards…"
-            placeholderTextColor={colors.tabInactive}
-            style={styles.search}
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
-            returnKeyType="search"
-          />
+          <CardSearchBox value={query} onChangeText={setQuery} />
           {filtered.length === 0 ? (
-            <Text style={styles.emptySearch}>
-              No cards match “{query.trim()}”.
-            </Text>
+            <NoSearchMatches query={query} />
           ) : (
             <FlatList
               data={filtered}
@@ -140,18 +147,35 @@ export default function CardsScreen() {
                   style={styles.row}
                 >
                   <Pressable style={styles.main} onPress={() => openEdit(item)}>
-                    <Text style={styles.source}>{item.sourceText}</Text>
-                    <Text style={styles.destination}>
+                    <DirectionalText
+                      style={styles.source}
+                      language={activeDeck.sourceLanguage}
+                    >
+                      {item.sourceText}
+                    </DirectionalText>
+                    <DirectionalText
+                      style={styles.destination}
+                      language={activeDeck.destinationLanguage}
+                    >
                       {item.destinationText}
-                    </Text>
+                    </DirectionalText>
                     {item.exampleText ? (
-                      <Text style={styles.example} numberOfLines={2}>
+                      <DirectionalText
+                        style={styles.example}
+                        language={
+                          isRtlLanguage(activeDeck.destinationLanguage)
+                            ? activeDeck.destinationLanguage
+                            : activeDeck.sourceLanguage
+                        }
+                        rich
+                        numberOfLines={2}
+                      >
                         {item.exampleText}
-                      </Text>
+                      </DirectionalText>
                     ) : null}
                     <Text style={styles.meta}>
-                      Shown {item.timesShown} / {displayLimit} · Correct{' '}
-                      {item.timesCorrect}
+                      Correct {item.timesCorrect} / {archiveAfterCorrect} ·
+                      Shown {item.timesShown}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -167,107 +191,114 @@ export default function CardsScreen() {
         </>
       )}
 
-      <Modal
-        visible={!!editing}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setEditing(null)}
-      >
-        <KeyboardAvoidingView
+      {editing ? (
+        // Drawn inside the screen rather than in a <Modal>: on Android a
+        // Modal is a separate window, and the keyboard-aware scroll view
+        // below follows the keyboard of the main window.
+        <Animated.View
+          entering={FadeIn.duration(motion.snappy)}
           style={styles.modalRoot}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
         >
-          <Pressable
-            style={styles.modalBackdrop}
-            onPress={() => setEditing(null)}
-          />
-          <View
-            style={[
-              styles.modalCard,
-              { marginBottom: Math.max(insets.bottom, spacing.md) },
+          <View style={styles.modalBackdrop} />
+          <KeyboardAwareScrollView
+            style={styles.modalScrollRoot}
+            contentContainerStyle={[
+              styles.modalContent,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
             ]}
+            bottomOffset={KEYBOARD_GAP}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.modalScroll}
+            <Pressable
+              style={styles.modalCenter}
+              onPress={closeEdit}
+              accessibilityLabel="Close editor"
             >
-              <Text style={styles.modalTitle}>Edit card</Text>
-              <Text style={styles.modalLabel}>{activeDeck.sourceLanguage}</Text>
-              <TextInput
-                value={sourceText}
-                onChangeText={setSourceText}
-                style={styles.input}
-                placeholder={activeDeck.sourceLanguage}
-                placeholderTextColor={colors.tabInactive}
-                autoCapitalize="sentences"
-                autoFocus
-              />
-              <Text style={styles.modalLabel}>
-                {activeDeck.destinationLanguage}
-              </Text>
-              <TextInput
-                value={destinationText}
-                onChangeText={setDestinationText}
-                style={styles.input}
-                placeholder={activeDeck.destinationLanguage}
-                placeholderTextColor={colors.tabInactive}
-                autoCapitalize="sentences"
-              />
-              <Text style={styles.modalLabel}>Example (optional)</Text>
-              <TextInput
-                value={exampleText}
-                onChangeText={setExampleText}
-                style={[styles.input, styles.exampleInput]}
-                placeholder="A sentence using the word"
-                placeholderTextColor={colors.tabInactive}
-                multiline
-              />
-              <View style={styles.modalActions}>
-                <Pressable
-                  onPress={() => setEditing(null)}
-                  style={styles.secondary}
-                >
-                  <Text style={styles.secondaryText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void saveEdit()}
-                  style={styles.primary}
-                >
-                  <Text style={styles.primaryText}>Save</Text>
-                </Pressable>
+              <View
+                style={styles.modalCard}
+                // Keep taps inside the card from closing the editor.
+                onStartShouldSetResponder={() => true}
+              >
+                <Text style={styles.modalTitle}>Edit card</Text>
+                <Text style={styles.modalLabel}>{activeDeck.sourceLanguage}</Text>
+                <TextInput
+                  value={sourceText}
+                  onChangeText={setSourceText}
+                  style={[
+                    styles.input,
+                    directionalTextStyle(sourceText, activeDeck.sourceLanguage),
+                  ]}
+                  placeholder={activeDeck.sourceLanguage}
+                  placeholderTextColor={colors.tabInactive}
+                  autoCapitalize="sentences"
+                  autoFocus
+                />
+                <Text style={styles.modalLabel}>
+                  {activeDeck.destinationLanguage}
+                </Text>
+                <TextInput
+                  value={destinationText}
+                  onChangeText={setDestinationText}
+                  style={[
+                    styles.input,
+                    directionalTextStyle(
+                      destinationText,
+                      activeDeck.destinationLanguage
+                    ),
+                  ]}
+                  placeholder={activeDeck.destinationLanguage}
+                  placeholderTextColor={colors.tabInactive}
+                  autoCapitalize="sentences"
+                />
+                <Text style={styles.modalLabel}>Example (optional)</Text>
+                <Text style={styles.hint}>
+                  New lines can mix LTR and RTL. Select text and hold ~1s for
+                  styles.
+                </Text>
+                <ExampleTextInput
+                  value={exampleText}
+                  onChangeText={setExampleText}
+                  style={[
+                    styles.input,
+                    styles.exampleInput,
+                    directionalTextStyle(
+                      exampleText,
+                      isRtlLanguage(activeDeck.destinationLanguage) ||
+                        isRtlLanguage(activeDeck.sourceLanguage)
+                        ? activeDeck.destinationLanguage
+                        : undefined
+                    ),
+                  ]}
+                  placeholder="A sentence using the word"
+                  placeholderTextColor={colors.tabInactive}
+                  multiline
+                />
+                <View style={styles.modalActions}>
+                  <Pressable
+                    onPress={closeEdit}
+                    style={styles.secondary}
+                  >
+                    <Text style={styles.secondaryText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void saveEdit()}
+                    style={styles.primary}
+                  >
+                    <Text style={styles.primaryText}>Save</Text>
+                  </Pressable>
+                </View>
               </View>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+            </Pressable>
+          </KeyboardAwareScrollView>
+        </Animated.View>
+      ) : null}
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  search: {
-    backgroundColor: colors.paper,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.paperEdge,
-    paddingHorizontal: spacing.md,
-    paddingVertical: Platform.OS === 'ios' ? 12 : 10,
-    fontFamily: fonts.body,
-    fontSize: 16,
-    color: colors.ink,
-    marginBottom: spacing.sm,
-    ...shadows.soft,
-  },
-  emptySearch: {
-    fontFamily: fonts.body,
-    fontSize: 15,
-    color: colors.slate,
-    textAlign: 'center',
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.md,
-  },
   list: {
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
@@ -324,27 +355,33 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   modalRoot: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    ...StyleSheet.absoluteFill,
+    zIndex: 10,
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
   },
+  modalScrollRoot: {
+    flex: 1,
+  },
+  modalContent: {
+    flexGrow: 1,
+  },
+  modalCenter: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xl,
+  },
   modalCard: {
+    gap: spacing.sm,
     backgroundColor: colors.paper,
     borderRadius: radius.sheet,
     padding: spacing.lg,
-    maxHeight: '88%',
-    zIndex: 1,
     borderWidth: 1,
     borderColor: colors.paperEdge,
     ...shadows.float,
-  },
-  modalScroll: {
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
   },
   modalTitle: {
     fontFamily: fonts.displayBold,
@@ -358,6 +395,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.slate,
     marginTop: spacing.xs,
+  },
+  hint: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.tabInactive,
   },
   input: {
     backgroundColor: colors.white,

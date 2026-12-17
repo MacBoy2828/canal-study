@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
-  FlatList,
   Linking,
   Platform,
-  Pressable,
   StyleSheet,
   Switch,
   Text,
@@ -16,18 +14,52 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
+import {
+  exportCsv,
+  exportJson,
+  importText,
+  pickImportFile,
+  type ImportResult,
+} from '@/src/backup/backup';
+import { deckKey } from '@/src/backup/format';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { PairRow } from '@/src/components/PairRow';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
-import { Toast } from '@/src/components/Toast';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
+import type { NewDeck } from '@/src/db/types';
+import {
+  ARCHIVE_AFTER_CORRECT_MAX,
+  ARCHIVE_AFTER_CORRECT_MIN,
+  parseArchiveAfterCorrectInput,
+} from '@/src/db/settings';
 import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
 import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import {
+  clampModeWeight,
+  modeShares,
+  MODE_WEIGHT_MAX,
+  STUDY_FORMATS,
+  type StudyFormat,
+} from '@/src/study/studyFormat';
 import { useUpdate } from '@/src/updates/UpdateProvider';
+
+/** Space kept between the focused field and the top of the keyboard. */
+const KEYBOARD_GAP = 24;
+
+const MODE_LABELS: Record<StudyFormat, string> = {
+  flashcard: 'Flashcard',
+  choice: 'Multiple choice',
+  typed: 'Type the answer',
+};
 
 const GITHUB_REPO_URL = 'https://github.com/MacBoy2828/canal-study';
 
@@ -35,18 +67,33 @@ export default function SettingsScreen() {
   const {
     decks,
     activeDeck,
-    displayLimit,
+    archiveAfterCorrect,
     create,
+    update,
     remove,
     select,
-    setDisplayLimit,
+    setArchiveAfterCorrect,
+    refresh: refreshDecks,
+    modeWeights,
+    setModeWeights,
   } = useDecks();
+  const shares = modeShares(modeWeights);
+  const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
+  const changeModeWeight = (format: StudyFormat, delta: number) => {
+    void setModeWeights({
+      ...modeWeights,
+      [format]: clampModeWeight(modeWeights[format] + delta),
+    });
+  };
+  const db = useSQLiteContext();
+  const [backupBusy, setBackupBusy] = useState(false);
   const { checkForUpdate, localVersion, status } = useUpdate();
   const reminder = useStudyReminder();
-  const [limitValue, setLimitValue] = useState(String(displayLimit));
+  const [limitValue, setLimitValue] = useState(String(archiveAfterCorrect));
   const [sourceLanguage, setSourceLanguage] = useState('');
   const [destinationLanguage, setDestinationLanguage] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
+  const setToast = toast.show;
   const [limitSaved, setLimitSaved] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [draftTime, setDraftTime] = useState<Date | null>(null);
@@ -56,13 +103,23 @@ export default function SettingsScreen() {
     String(Constants.expoConfig?.android?.versionCode ?? '');
 
   useEffect(() => {
-    setLimitValue(String(displayLimit));
-  }, [displayLimit]);
+    setLimitValue(String(archiveAfterCorrect));
+  }, [archiveAfterCorrect]);
 
   const onSaveLimit = async () => {
-    const parsed = Number(limitValue);
-    if (!Number.isFinite(parsed)) return;
-    await setDisplayLimit(parsed);
+    const parsed = parseArchiveAfterCorrectInput(limitValue);
+    if (parsed === null) {
+      setToast(
+        `Enter a whole number from ${ARCHIVE_AFTER_CORRECT_MIN} to ${ARCHIVE_AFTER_CORRECT_MAX}`
+      );
+      return;
+    }
+    try {
+      await setArchiveAfterCorrect(parsed);
+    } catch (err) {
+      toast.showError('Couldn’t save the setting. Please try again.', err);
+      return;
+    }
     setLimitSaved(true);
     setTimeout(() => setLimitSaved(false), 1600);
   };
@@ -72,10 +129,31 @@ export default function SettingsScreen() {
       setToast('Enter both source and destination languages');
       return;
     }
-    const deck = await create({ sourceLanguage, destinationLanguage });
-    setSourceLanguage('');
-    setDestinationLanguage('');
-    setToast(`Created ${deckLabel(deck)}`);
+    try {
+      const deck = await create({ sourceLanguage, destinationLanguage });
+      setSourceLanguage('');
+      setDestinationLanguage('');
+      setToast(`Created ${deckLabel(deck)}`);
+    } catch (err) {
+      toast.showError('Couldn’t create the language pair. Please try again.', err);
+    }
+  };
+
+  /** Returns a message to show in the editor, or null when saved. */
+  const renamePair = async (id: string, input: NewDeck): Promise<string | null> => {
+    const key = deckKey(input.sourceLanguage, input.destinationLanguage);
+    const clash = decks.find(
+      (d) => d.id !== id && deckKey(d.sourceLanguage, d.destinationLanguage) === key
+    );
+    if (clash) return `You already have a pair called ${deckLabel(clash)}.`;
+    try {
+      await update(id, input);
+      setToast(`Renamed to ${input.sourceLanguage.trim()} → ${input.destinationLanguage.trim()}`);
+      return null;
+    } catch (err) {
+      toast.showError('Couldn’t rename the language pair. Please try again.', err);
+      return 'Not saved. Please try again.';
+    }
   };
 
   const confirmDelete = (id: string, label: string) => {
@@ -87,7 +165,11 @@ export default function SettingsScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => void remove(id),
+          onPress: () => {
+            remove(id).catch((err) =>
+              toast.showError('Couldn’t delete the language pair. Please try again.', err)
+            );
+          },
         },
       ]
     );
@@ -184,203 +266,360 @@ export default function SettingsScreen() {
       return date;
     })();
 
+  const runExport = async (kind: 'all' | 'pair-json' | 'pair-csv') => {
+    if (backupBusy) return;
+    if (kind !== 'all' && !activeDeck) return;
+    setBackupBusy(true);
+    try {
+      const result =
+        kind === 'all'
+          ? await exportJson(db)
+          : kind === 'pair-json'
+            ? await exportJson(db, activeDeck!)
+            : await exportCsv(db, activeDeck!);
+      setToast(
+        `Exported ${result.cardCount} card${result.cardCount === 1 ? '' : 's'}`
+      );
+    } catch (err) {
+      Alert.alert(
+        'Export failed',
+        err instanceof Error ? err.message : 'Could not export your cards.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const describeImport = (result: ImportResult): string => {
+    const lines = [
+      `Added: ${result.added}`,
+      `Skipped (already there): ${result.skipped}`,
+    ];
+    if (result.invalid > 0) {
+      lines.push(`Ignored (missing word or translation): ${result.invalid}`);
+    }
+    if (result.createdDecks.length > 0) {
+      lines.push(`New language pairs: ${result.createdDecks.join(', ')}`);
+    }
+    if (result.format === 'csv' && activeDeck) {
+      lines.unshift(`Into ${deckLabel(activeDeck)}`);
+    }
+    return lines.join('\n');
+  };
+
+  const runImport = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const file = await pickImportFile();
+      if (!file) return;
+      const result = await importText(db, file.name, file.text, activeDeck);
+      await refreshDecks();
+      Alert.alert('Import finished', describeImport(result));
+    } catch (err) {
+      Alert.alert(
+        'Import failed',
+        err instanceof Error ? err.message : 'Could not read that file.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const checking = status === 'checking' || status === 'downloading';
 
   return (
     <ScreenBackground>
       <BrandHeader subtitle="Languages & preferences" />
-      <FlatList
-        data={decks}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={
-          <View style={styles.headerBlock}>
-            <Surface delay={40}>
-              <Text style={styles.title}>About</Text>
-              <Text style={styles.versionLine}>
-                Canal Study {localVersion}
-                {buildNumber ? ` · build ${buildNumber}` : ''}
-              </Text>
-              <Text style={styles.copy}>
-                Open-source flashcards for any language pair. Source code and
-                releases are on GitHub.
-              </Text>
-              <PressableScale onPress={openGitHub} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>
-                  github.com/MacBoy2828/canal-study
-                </Text>
-              </PressableScale>
-              <PressableScale
-                onPress={() => void checkForUpdate({ interactive: true })}
-                disabled={checking}
-                style={[styles.button, checking && styles.buttonDisabled]}
-              >
-                <Text style={styles.buttonText}>
-                  {status === 'checking'
-                    ? 'Checking…'
-                    : status === 'downloading'
-                      ? 'Downloading…'
-                      : 'Check for updates'}
-                </Text>
-              </PressableScale>
-            </Surface>
-
-            <Surface delay={100}>
-              <Text style={styles.title}>New language pair</Text>
-              <Text style={styles.copy}>
-                Source is what you are learning. Destination is how you
-                translate or define it. Study mixes both directions.
-              </Text>
-              <Text style={styles.label}>Source language</Text>
-              <TextInput
-                value={sourceLanguage}
-                onChangeText={setSourceLanguage}
-                placeholder="e.g. Spanish"
-                placeholderTextColor={colors.tabInactive}
-                style={styles.input}
-                autoCapitalize="words"
-              />
-              <Text style={styles.label}>Destination language</Text>
-              <TextInput
-                value={destinationLanguage}
-                onChangeText={setDestinationLanguage}
-                placeholder="e.g. English"
-                placeholderTextColor={colors.tabInactive}
-                style={styles.input}
-                autoCapitalize="words"
-              />
-              <PressableScale
-                onPress={() => void onCreateDeck()}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>Add language pair</Text>
-              </PressableScale>
-            </Surface>
-
-            <Surface delay={160}>
-              <Text style={styles.title}>Display limit</Text>
-              <Text style={styles.copy}>
-                After a card is shown this many times in the active pair, it
-                moves to the archive. Raising the limit brings archived cards
-                back if they are still under it; lowering archives cards that
-                already meet the new limit.
-              </Text>
-              <TextInput
-                value={limitValue}
-                onChangeText={setLimitValue}
-                keyboardType="number-pad"
-                style={styles.input}
-              />
-              <PressableScale
-                onPress={() => void onSaveLimit()}
-                style={styles.button}
-              >
-                <Text style={styles.buttonText}>
-                  {limitSaved ? 'Saved' : 'Save limit'}
-                </Text>
-              </PressableScale>
-            </Surface>
-
-            {Platform.OS !== 'web' ? (
-              <Surface delay={220}>
-                <Text style={styles.title}>Daily reminder</Text>
-                <Text style={styles.copy}>
-                  {reminder.available
-                    ? 'Get a local notification each day at the time you choose, even when the app is closed. On newer Android phones, allow Alarms & reminders for Canal Study so it is not delayed.'
-                    : 'Daily reminders are not available in Expo Go. Install the Canal Study APK (or a development build) to schedule them.'}
-                </Text>
-                <View style={styles.reminderRow}>
-                  <Text style={styles.reminderLabel}>Remind me to study</Text>
-                  <Switch
-                    value={reminder.enabled}
-                    onValueChange={(value) => void onToggleReminder(value)}
-                    disabled={
-                      !reminder.available ||
-                      reminder.loading ||
-                      reminder.busy
-                    }
-                    trackColor={{
-                      false: colors.mistDeep,
-                      true: colors.orangeSoft,
-                    }}
-                    thumbColor={
-                      reminder.enabled ? colors.orange : colors.white
-                    }
-                  />
-                </View>
-                <PressableScale
-                  onPress={openTimePicker}
-                  disabled={
-                    !reminder.available || reminder.loading || reminder.busy
-                  }
-                  style={styles.secondaryButton}
-                >
-                  <Text style={styles.secondaryButtonText}>
-                    Reminder time · {reminder.timeLabel}
-                  </Text>
-                </PressableScale>
-                {showTimePicker ? (
-                  <DateTimePicker
-                    value={reminderPickerDate}
-                    mode="time"
-                    is24Hour
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={onReminderTimeChange}
-                  />
-                ) : null}
-                {Platform.OS === 'ios' && showTimePicker ? (
-                  <PressableScale
-                    onPress={() => void confirmIosTime()}
-                    style={styles.button}
-                  >
-                    <Text style={styles.buttonText}>Done</Text>
-                  </PressableScale>
-                ) : null}
-              </Surface>
-            ) : null}
-
-            <Text style={styles.sectionTitle}>Your language pairs</Text>
-            {decks.length === 0 ? (
-              <Text style={styles.emptyPairs}>
-                No pairs yet. Create one above to start adding cards.
-              </Text>
-            ) : null}
-          </View>
-        }
-        renderItem={({ item }) => {
-          const active = item.id === activeDeck?.id;
-          return (
-            <View style={[styles.pairRow, active && styles.pairRowActive]}>
-              <Pressable
-                style={styles.pairMain}
-                onPress={() => void select(item.id)}
-              >
-                <Text style={styles.pairLabel}>{deckLabel(item)}</Text>
-                <Text style={styles.pairMeta}>
-                  {active ? 'Active' : 'Tap to switch'}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => confirmDelete(item.id, deckLabel(item))}
-                style={styles.delete}
-              >
-                <Text style={styles.deleteText}>Delete</Text>
-              </Pressable>
-            </View>
-          );
-        }}
-        ListFooterComponent={
-          <Text style={styles.about}>
-            Canal Study stores everything on this device. Cards belong to a
-            language pair, and study prompts go both ways.
-          </Text>
-        }
+      {/*
+        Keyboard-aware (edge-to-edge Android no longer shrinks the screen for
+        the keyboard) and a plain scroll view: there are only a few pairs.
+      */}
+      <KeyboardAwareScrollView
         contentContainerStyle={styles.list}
-      />
-      <Toast
-        message={toast ?? ''}
-        visible={!!toast}
-        onHide={() => setToast(null)}
-      />
+        bottomOffset={KEYBOARD_GAP}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.headerBlock}>
+          <Surface delay={40}>
+            <Text style={styles.title}>About</Text>
+            <Text style={styles.versionLine}>
+              Canal Study {localVersion}
+              {buildNumber ? ` · build ${buildNumber}` : ''}
+            </Text>
+            <Text style={styles.copy}>
+              Open-source flashcards for any language pair. Source code and
+              releases are on GitHub.
+            </Text>
+            <PressableScale onPress={openGitHub} style={styles.secondaryButton}>
+              <Text style={styles.secondaryButtonText}>
+                github.com/MacBoy2828/canal-study
+              </Text>
+            </PressableScale>
+            <PressableScale
+              onPress={() => void checkForUpdate({ interactive: true })}
+              disabled={checking}
+              style={[styles.button, checking && styles.buttonDisabled]}
+            >
+              <Text style={styles.buttonText}>
+                {status === 'checking'
+                  ? 'Checking…'
+                  : status === 'downloading'
+                    ? 'Downloading…'
+                    : 'Check for updates'}
+              </Text>
+            </PressableScale>
+          </Surface>
+
+          <Surface delay={100}>
+            <Text style={styles.title}>New language pair</Text>
+            <Text style={styles.copy}>
+              Source is what you are learning. Destination is how you
+              translate or define it. Study mixes both directions.
+            </Text>
+            <Text style={styles.label}>Source language</Text>
+            <TextInput
+              value={sourceLanguage}
+              onChangeText={setSourceLanguage}
+              placeholder="e.g. Spanish"
+              placeholderTextColor={colors.tabInactive}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <Text style={styles.label}>Destination language</Text>
+            <TextInput
+              value={destinationLanguage}
+              onChangeText={setDestinationLanguage}
+              placeholder="e.g. English"
+              placeholderTextColor={colors.tabInactive}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <PressableScale
+              onPress={() => void onCreateDeck()}
+              style={styles.button}
+            >
+              <Text style={styles.buttonText}>Add language pair</Text>
+            </PressableScale>
+          </Surface>
+
+          <Surface delay={160}>
+            <Text style={styles.title}>Archive after correct answers</Text>
+            <Text style={styles.copy}>
+              A card moves to the archive once you have answered it
+              correctly this many times. Cards you keep getting wrong stay
+              in Study. This applies to all language pairs. Raising the
+              number brings archived cards back to Study if they are below
+              it; lowering it archives cards that already reach it.
+            </Text>
+            <TextInput
+              value={limitValue}
+              onChangeText={setLimitValue}
+              keyboardType="number-pad"
+              style={styles.input}
+            />
+            <PressableScale
+              onPress={() => void onSaveLimit()}
+              style={styles.button}
+            >
+              <Text style={styles.buttonText}>
+                {limitSaved ? 'Saved' : 'Save limit'}
+              </Text>
+            </PressableScale>
+          </Surface>
+
+          <Surface delay={180}>
+            <Text style={styles.title}>Study modes</Text>
+            <Text style={styles.copy}>
+              How often each kind of question appears. Set one to 0 to turn
+              it off. Multiple choice needs at least 4 cards in a pair;
+              until then its share goes to the other modes.
+            </Text>
+            {STUDY_FORMATS.map((format) => {
+              const weight = modeWeights[format];
+              const canLower = weight > 0 && !(weight === 1 && enabledModes === 1);
+              const canRaise = weight < MODE_WEIGHT_MAX;
+              return (
+                <View key={format} style={styles.modeRow}>
+                  <View style={styles.modeText}>
+                    <Text style={styles.modeLabel}>{MODE_LABELS[format]}</Text>
+                    <Text style={styles.modeShare}>
+                      {weight === 0 ? 'Off' : `About ${shares[format]}%`}
+                    </Text>
+                  </View>
+                  <PressableScale
+                    onPress={() => changeModeWeight(format, -1)}
+                    disabled={!canLower}
+                    style={[styles.stepper, !canLower && styles.buttonDisabled]}
+                    accessibilityLabel={`Less ${MODE_LABELS[format]}`}
+                  >
+                    <Text style={styles.stepperText}>−</Text>
+                  </PressableScale>
+                  <Text style={styles.modeWeight}>{weight}</Text>
+                  <PressableScale
+                    onPress={() => changeModeWeight(format, 1)}
+                    disabled={!canRaise}
+                    style={[styles.stepper, !canRaise && styles.buttonDisabled]}
+                    accessibilityLabel={`More ${MODE_LABELS[format]}`}
+                  >
+                    <Text style={styles.stepperText}>+</Text>
+                  </PressableScale>
+                </View>
+              );
+            })}
+          </Surface>
+          <Surface delay={190}>
+            <Text style={styles.title}>Statistics</Text>
+            <Text style={styles.copy}>
+              Cards per pair, how many are archived, how often you answer
+              correctly, and the cards you find hardest.
+            </Text>
+            <PressableScale
+              onPress={() => router.push('/stats')}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.secondaryButtonText}>View statistics</Text>
+            </PressableScale>
+          </Surface>
+          {Platform.OS !== 'web' ? (
+            <Surface delay={200}>
+              <Text style={styles.title}>Backup & import</Text>
+              <Text style={styles.copy}>
+                JSON is a full backup: every card, including archived ones
+                and their counters. CSV holds one pair as source,
+                translation, example. Importing skips cards you already
+                have (same word and translation).
+              </Text>
+              <PressableScale
+                onPress={() => void runExport('all')}
+                disabled={backupBusy || decks.length === 0}
+                style={[
+                  styles.button,
+                  (backupBusy || decks.length === 0) && styles.buttonDisabled,
+                ]}
+              >
+                <Text style={styles.buttonText}>Export all pairs (JSON)</Text>
+              </PressableScale>
+              {activeDeck ? (
+                <View style={styles.backupRow}>
+                  <PressableScale
+                    onPress={() => void runExport('pair-json')}
+                    disabled={backupBusy}
+                    style={[styles.secondaryButton, styles.backupHalf]}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      This pair · JSON
+                    </Text>
+                  </PressableScale>
+                  <PressableScale
+                    onPress={() => void runExport('pair-csv')}
+                    disabled={backupBusy}
+                    style={[styles.secondaryButton, styles.backupHalf]}
+                  >
+                    <Text style={styles.secondaryButtonText}>
+                      This pair · CSV
+                    </Text>
+                  </PressableScale>
+                </View>
+              ) : null}
+              <PressableScale
+                onPress={() => void runImport()}
+                disabled={backupBusy}
+                style={[styles.secondaryButton, backupBusy && styles.buttonDisabled]}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  {backupBusy ? 'Working…' : 'Import JSON or CSV file'}
+                </Text>
+              </PressableScale>
+              {activeDeck ? (
+                <Text style={styles.hintSmall}>
+                  CSV files are imported into {deckLabel(activeDeck)}.
+                </Text>
+              ) : null}
+            </Surface>
+          ) : null}
+          {Platform.OS !== 'web' ? (
+            <Surface delay={220}>
+              <Text style={styles.title}>Daily reminder</Text>
+              <Text style={styles.copy}>
+                {reminder.available
+                  ? 'Get a local notification each day at the time you choose, even when the app is closed. On newer Android phones, allow Alarms & reminders for Canal Study so it is not delayed.'
+                  : 'Daily reminders are not available in Expo Go. Install the Canal Study APK (or a development build) to schedule them.'}
+              </Text>
+              <View style={styles.reminderRow}>
+                <Text style={styles.reminderLabel}>Remind me to study</Text>
+                <Switch
+                  value={reminder.enabled}
+                  onValueChange={(value) => void onToggleReminder(value)}
+                  disabled={
+                    !reminder.available ||
+                    reminder.loading ||
+                    reminder.busy
+                  }
+                  trackColor={{
+                    false: colors.mistDeep,
+                    true: colors.orangeSoft,
+                  }}
+                  thumbColor={
+                    reminder.enabled ? colors.orange : colors.white
+                  }
+                />
+              </View>
+              <PressableScale
+                onPress={openTimePicker}
+                disabled={
+                  !reminder.available || reminder.loading || reminder.busy
+                }
+                style={styles.secondaryButton}
+              >
+                <Text style={styles.secondaryButtonText}>
+                  Reminder time · {reminder.timeLabel}
+                </Text>
+              </PressableScale>
+              {showTimePicker ? (
+                <DateTimePicker
+                  value={reminderPickerDate}
+                  mode="time"
+                  is24Hour
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={onReminderTimeChange}
+                />
+              ) : null}
+              {Platform.OS === 'ios' && showTimePicker ? (
+                <PressableScale
+                  onPress={() => void confirmIosTime()}
+                  style={styles.button}
+                >
+                  <Text style={styles.buttonText}>Done</Text>
+                </PressableScale>
+              ) : null}
+            </Surface>
+          ) : null}
+
+          <Text style={styles.sectionTitle}>Your language pairs</Text>
+          {decks.length === 0 ? (
+            <Text style={styles.emptyPairs}>
+              No pairs yet. Create one above to start adding cards.
+            </Text>
+          ) : null}
+        </View>
+        {decks.map((item) => (
+          <PairRow
+            key={item.id}
+            deck={item}
+            active={item.id === activeDeck?.id}
+            onSelect={() => void select(item.id)}
+            onDelete={() => confirmDelete(item.id, deckLabel(item))}
+            onRename={(input) => renamePair(item.id, input)}
+          />
+        ))}
+        <Text style={styles.about}>
+          Canal Study stores everything on this device. Cards belong to a
+          language pair, and study prompts go both ways.
+        </Text>
+      </KeyboardAwareScrollView>
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }
@@ -446,6 +685,59 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: colors.white,
   },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  modeText: {
+    flex: 1,
+  },
+  modeLabel: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  modeShare: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.slate,
+  },
+  stepper: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.paperEdge,
+    backgroundColor: colors.mistSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 20,
+    color: colors.ink,
+  },
+  modeWeight: {
+    width: 24,
+    textAlign: 'center',
+    fontFamily: fonts.bodySemi,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  backupRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  backupHalf: {
+    flex: 1,
+  },
+  hintSmall: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.slate,
+    marginTop: spacing.xs,
+  },
   secondaryButton: {
     borderRadius: radius.md,
     borderWidth: 1,
@@ -483,43 +775,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     color: colors.slate,
-  },
-  pairRow: {
-    backgroundColor: colors.paper,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.paperEdge,
-    ...shadows.soft,
-  },
-  pairRowActive: {
-    borderColor: colors.orange,
-    backgroundColor: colors.white,
-  },
-  pairMain: {
-    flex: 1,
-    gap: 2,
-  },
-  pairLabel: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  pairMeta: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.tabInactive,
-  },
-  delete: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  deleteText: {
-    fontFamily: fonts.bodySemi,
-    color: colors.wrong,
-    fontSize: 14,
   },
   about: {
     marginTop: spacing.xl,

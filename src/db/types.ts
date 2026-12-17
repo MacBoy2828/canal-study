@@ -1,3 +1,5 @@
+import type { ModeWeights } from '@/src/study/studyFormat';
+
 export type CardStatus = 'active' | 'archived';
 
 export type Deck = {
@@ -22,11 +24,12 @@ export type Flashcard = {
 };
 
 export type Settings = {
-  displayLimit: number;
+  archiveAfterCorrect: number;
   activeDeckId: string | null;
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
+  modeWeights: ModeWeights;
 };
 
 export type StudyMode = 'source-to-dest' | 'dest-to-source';

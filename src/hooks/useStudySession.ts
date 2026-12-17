@@ -5,11 +5,22 @@ import { useSQLiteContext } from 'expo-sqlite';
 import * as cardsDb from '@/src/db/cards';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
+import { isRtlContent } from '@/src/i18n/rtl';
+import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
+import { GradeGuard } from '@/src/study/gradeGuard';
+import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
 import { selectNextCard } from '@/src/study/selectNextCard';
+import {
+  pickStudyFormat,
+  type ModeWeights,
+  type StudyFormat,
+} from '@/src/study/studyFormat';
 
-export type StudyFormat = 'flashcard' | 'choice';
+export type { StudyFormat } from '@/src/study/studyFormat';
 
 export type StudyPrompt = {
+  /** Unique per draw, so the UI resets even when the same card comes back. */
+  drawId: number;
   card: Flashcard;
   mode: StudyMode;
   format: StudyFormat;
@@ -20,6 +31,9 @@ export type StudyPrompt = {
   example: string;
   /** Shuffled options for multiple-choice prompts. */
   options?: string[];
+  /** Right-to-left scripts (Persian, Arabic, Hebrew) need RTL layout. */
+  promptRtl: boolean;
+  answerRtl: boolean;
 };
 
 function shuffle<T>(items: T[]): T[] {
@@ -47,10 +61,12 @@ function uniqueAnswers(values: string[], correct: string): string[] {
 }
 
 function buildPrompt(
+  drawId: number,
   card: Flashcard,
   mode: StudyMode,
   deck: Deck,
-  pool: Flashcard[]
+  pool: Flashcard[],
+  weights: ModeWeights
 ): StudyPrompt {
   const base =
     mode === 'source-to-dest'
@@ -67,8 +83,11 @@ function buildPrompt(
           answerLabel: deck.sourceLanguage,
         };
   const example = card.exampleText;
+  const direction = {
+    promptRtl: isRtlContent(base.prompt, base.promptLabel),
+    answerRtl: isRtlContent(base.answer, base.answerLabel),
+  };
 
-  const wantChoice = Math.random() < 0.25;
   const distractorPool = uniqueAnswers(
     pool.map((item) =>
       mode === 'source-to-dest' ? item.destinationText : item.sourceText
@@ -76,42 +95,65 @@ function buildPrompt(
     base.answer
   );
 
-  if (wantChoice && distractorPool.length >= 3) {
+  const format = pickStudyFormat(weights, distractorPool.length >= 3);
+
+  if (format === 'choice') {
     const distractors = shuffle(distractorPool).slice(0, 3);
     return {
+      drawId,
       card,
       mode,
-      format: 'choice',
+      format,
       ...base,
+      ...direction,
       example,
       options: shuffle([base.answer, ...distractors]),
     };
   }
 
   return {
+    drawId,
     card,
     mode,
-    format: 'flashcard',
+    format,
     ...base,
+    ...direction,
     example,
   };
 }
 
 export function useStudySession() {
   const db = useSQLiteContext();
-  const { activeDeck, displayLimit, select, decks } = useDecks();
+  const { activeDeck, archiveAfterCorrect, select, decks, modeWeights } = useDecks();
   const [pool, setPool] = useState<Flashcard[]>([]);
   const [current, setCurrent] = useState<StudyPrompt | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [pickedOption, setPickedOption] = useState<string | null>(null);
+  const [typedAnswer, setTypedAnswer] = useState<string | null>(null);
+  // Read through a ref so changing the setting does not redraw the current card.
+  const modeWeightsRef = useRef(modeWeights);
+  modeWeightsRef.current = modeWeights;
   const [loading, setLoading] = useState(true);
   const recentCardIdsRef = useRef<string[]>([]);
+  const drawCounterRef = useRef(0);
+  const gradeGuardRef = useRef(new GradeGuard());
+  // Latest values for the async loader, without re-creating it each render.
+  const activeDeckRef = useRef(activeDeck);
+  activeDeckRef.current = activeDeck;
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  /** The pair (id + names) whose cards are loaded and shown. */
+  const loadedDeckKeyRef = useRef<string | null>(null);
+  const loadedDeckIdRef = useRef<string | null>(null);
+  const syncRunningRef = useRef(false);
+  const syncAgainRef = useRef(false);
 
   const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
     if (!deck || cards.length === 0) {
       setCurrent(null);
       setRevealed(false);
       setPickedOption(null);
+      setTypedAnswer(null);
       return;
     }
     const card = selectNextCard(cards, recentCardIdsRef.current);
@@ -119,6 +161,7 @@ export function useStudySession() {
       setCurrent(null);
       setRevealed(false);
       setPickedOption(null);
+      setTypedAnswer(null);
       return;
     }
     recentCardIdsRef.current = [
@@ -127,38 +170,90 @@ export function useStudySession() {
     ].slice(-8);
     const mode: StudyMode =
       Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
-    setCurrent(buildPrompt(card, mode, deck, cards));
+    setCurrent(
+      buildPrompt(
+        ++drawCounterRef.current,
+        card,
+        mode,
+        deck,
+        cards,
+        modeWeightsRef.current
+      )
+    );
     setRevealed(false);
     setPickedOption(null);
+    setTypedAnswer(null);
   }, []);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  /**
+   * Loads the active pair's cards. Keeps the card on screen (and whether it
+   * was revealed or answered) when it is still valid, so switching tabs
+   * and coming back does not replace it. Runs one load at a time; calls
+   * that arrive meanwhile are folded into one follow-up load, made only if
+   * the pair changed in the meantime.
+   */
+  const sync = useCallback(async () => {
+    if (syncRunningRef.current) {
+      syncAgainRef.current = true;
+      return;
+    }
+    syncRunningRef.current = true;
     try {
-      if (!activeDeck) {
-        setPool([]);
-        setCurrent(null);
-        return;
-      }
-
-      const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
-      setPool(cards);
-      drawNext(cards, activeDeck);
+      do {
+        syncAgainRef.current = false;
+        const deck = activeDeckRef.current;
+        const key = deckKey(deck);
+        if (!deck) {
+          loadedDeckKeyRef.current = null;
+          loadedDeckIdRef.current = null;
+          setPool([]);
+          drawNext([], null);
+          continue;
+        }
+        if (key !== loadedDeckKeyRef.current && !currentRef.current) {
+          // Only show the spinner when nothing is on screen yet; hiding a
+          // card would also throw away a half-typed answer.
+          setLoading(true);
+        }
+        const cards = await cardsDb.listCards(db, deck.id, 'active');
+        if (deckKey(activeDeckRef.current) !== key) {
+          // The pair changed while loading: load again for the new one.
+          syncAgainRef.current = true;
+          continue;
+        }
+        setPool(cards);
+        const shown = currentRef.current?.card ?? null;
+        if (!canKeepCard(shown, loadedDeckKeyRef.current, key, cards)) {
+          if (loadedDeckIdRef.current !== deck.id) {
+            // Another pair: its recent-card history does not apply.
+            recentCardIdsRef.current = [];
+          }
+          drawNext(cards, deck);
+        }
+        loadedDeckKeyRef.current = key;
+        loadedDeckIdRef.current = deck.id;
+      } while (
+        syncAgainRef.current &&
+        deckKey(activeDeckRef.current) !== loadedDeckKeyRef.current
+      );
     } finally {
+      syncRunningRef.current = false;
+      syncAgainRef.current = false;
       setLoading(false);
     }
-  }, [activeDeck, db, drawNext]);
+  }, [db, drawNext]);
 
+  // Coming back to the tab: refresh the pool, keep the card if still valid.
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-    }, [refresh])
+      void sync();
+    }, [sync])
   );
 
+  // Pair switched (or renamed) while this screen stays mounted.
   useEffect(() => {
-    recentCardIdsRef.current = [];
-    void refresh();
-  }, [activeDeck?.id, refresh]);
+    void sync();
+  }, [activeDeck?.id, activeDeck?.sourceLanguage, activeDeck?.destinationLanguage, sync]);
 
   const reveal = useCallback(() => {
     setRevealed(true);
@@ -167,12 +262,19 @@ export function useStudySession() {
   const grade = useCallback(
     async (correct: boolean) => {
       if (!current || !activeDeck) return;
-      await cardsDb.gradeCard(db, current.card.id, correct, displayLimit);
+      // One grade per drawn card: ignore double taps and swipe + tap.
+      if (!gradeGuardRef.current.begin(current.drawId)) return;
+      try {
+        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect);
+      } catch (err) {
+        gradeGuardRef.current.release(current.drawId);
+        throw err;
+      }
       const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
       setPool(cards);
       drawNext(cards, activeDeck);
     },
-    [activeDeck, current, db, displayLimit, drawNext]
+    [activeDeck, current, db, archiveAfterCorrect, drawNext]
   );
 
   const answerChoice = useCallback((option: string) => {
@@ -190,17 +292,32 @@ export function useStudySession() {
     await grade(correct);
   }, [current, grade, pickedOption]);
 
+  /** Checks a typed answer and reveals the comparison. */
+  const submitTyped = useCallback(
+    (text: string) => {
+      if (!current || current.format !== 'typed' || revealed) return;
+      setTypedAnswer(text);
+      setRevealed(true);
+    },
+    [current, revealed]
+  );
+
+  const typedComparison = useMemo<AnswerComparison | null>(() => {
+    if (!current || current.format !== 'typed' || typedAnswer === null) return null;
+    return compareAnswer(typedAnswer, current.answer);
+  }, [current, typedAnswer]);
+
   const progressLabel = useMemo(() => {
     if (!current) return '';
-    return `${current.card.timesShown} / ${displayLimit}`;
-  }, [current, displayLimit]);
+    return `✓ ${current.card.timesCorrect} / ${archiveAfterCorrect}`;
+  }, [current, archiveAfterCorrect]);
 
   return {
     current,
     revealed,
     loading,
     poolSize: pool.length,
-    displayLimit,
+    archiveAfterCorrect,
     progressLabel,
     activeDeck,
     decks,
@@ -210,6 +327,9 @@ export function useStudySession() {
     answerChoice,
     confirmChoice,
     pickedOption,
-    refresh,
+    submitTyped,
+    typedAnswer,
+    typedComparison,
+    refresh: sync,
   };
 }

@@ -9,8 +9,9 @@ Everything stays on your phone. No account. No cloud.
 - **Study** — flip cards, then swipe or tap Correct / Wrong  
 - **Add** — quickly enter new words (keyboard stays open for the next one)  
 - **Cards** — browse and edit your active deck  
-- **Archive** — cards move here after enough practice; restore anytime  
-- **Settings** — language pairs, display limit, daily reminder, updates  
+- **Archive** — cards move here after enough correct answers; restore anytime  
+- **Settings** — language pairs, archive rule, study modes, statistics, backup & import, daily reminder, updates  
+- **Statistics** (from Settings) — cards per pair, in Study vs archived, how often you answer correctly, and your 10 hardest cards  
 
 Study mixes both directions (e.g. Spanish→English and English→Spanish). About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
 
@@ -55,7 +56,7 @@ On Android you may also need to allow **Alarms & reminders** (exact alarms) so t
 ## Tips
 
 - Switch language pairs with the chips at the top of Study / Add / Cards / Archive.
-- **Display limit** is how many times a card is shown before it goes to the Archive. Raising the limit can bring some archived cards back; lowering can archive cards that already meet the new limit.
+- **Archive after correct answers** is how many times you must answer a card correctly before it goes to the Archive (all pairs). Cards you keep getting wrong stay in Study. Raising the number can bring some archived cards back; lowering it archives cards that already reach it.
 - Manual **Restore** in Archive resets that card’s counters.
 
 ## Privacy

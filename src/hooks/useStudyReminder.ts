@@ -27,6 +27,7 @@ export function useStudyReminder() {
         enabled: settings.reminderEnabled,
         hour: settings.reminderHour,
         minute: settings.reminderMinute,
+        prompt: false,
       });
     }
     setLoading(false);

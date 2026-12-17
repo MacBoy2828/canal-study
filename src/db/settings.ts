@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { DEFAULT_DISPLAY_LIMIT } from './schema';
+import { sanitizeModeWeights, type ModeWeights } from '@/src/study/studyFormat';
+
+import { DEFAULT_ARCHIVE_AFTER_CORRECT } from './schema';
 import type { Settings } from './types';
 
 export const DEFAULT_REMINDER_HOUR = 19;
@@ -12,6 +14,9 @@ type SettingsRow = {
   reminder_enabled: number | null;
   reminder_hour: number | null;
   reminder_minute: number | null;
+  mode_weight_flashcard: number | null;
+  mode_weight_choice: number | null;
+  mode_weight_typed: number | null;
 };
 
 function clampHour(hour: number): number {
@@ -24,23 +29,49 @@ function clampMinute(minute: number): number {
 
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const row = await db.getFirstAsync<SettingsRow>(
-    `SELECT display_limit, active_deck_id, reminder_enabled, reminder_hour, reminder_minute
+    `SELECT display_limit, active_deck_id, reminder_enabled, reminder_hour, reminder_minute,
+            mode_weight_flashcard, mode_weight_choice, mode_weight_typed
      FROM settings WHERE id = 1`
   );
   return {
-    displayLimit: row?.display_limit ?? DEFAULT_DISPLAY_LIMIT,
+    archiveAfterCorrect: row?.display_limit ?? DEFAULT_ARCHIVE_AFTER_CORRECT,
     activeDeckId: row?.active_deck_id ?? null,
     reminderEnabled: (row?.reminder_enabled ?? 0) === 1,
     reminderHour: clampHour(row?.reminder_hour ?? DEFAULT_REMINDER_HOUR),
     reminderMinute: clampMinute(row?.reminder_minute ?? DEFAULT_REMINDER_MINUTE),
+    modeWeights: sanitizeModeWeights({
+      flashcard: row?.mode_weight_flashcard ?? undefined,
+      choice: row?.mode_weight_choice ?? undefined,
+      typed: row?.mode_weight_typed ?? undefined,
+    }),
   };
 }
 
-export async function setDisplayLimit(
+export const ARCHIVE_AFTER_CORRECT_MIN = 1;
+export const ARCHIVE_AFTER_CORRECT_MAX = 100;
+
+/**
+ * Reads the "archive after N correct answers" field. Only a whole number
+ * from 1 to 100 is accepted (Persian/Arabic digits too); anything else
+ * (empty, 0, "abc", "5.5") is null.
+ */
+export function parseArchiveAfterCorrectInput(text: string): number | null {
+  // Persian (۰–۹) and Arabic-Indic (٠–٩) keyboards send their own digits.
+  const trimmed = text
+    .trim()
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (value < ARCHIVE_AFTER_CORRECT_MIN || value > ARCHIVE_AFTER_CORRECT_MAX) return null;
+  return value;
+}
+
+export async function setArchiveAfterCorrect(
   db: SQLiteDatabase,
-  displayLimit: number
+  archiveAfterCorrect: number
 ): Promise<void> {
-  const clamped = Math.max(1, Math.min(100, Math.round(displayLimit)));
+  const clamped = Math.max(1, Math.min(100, Math.round(archiveAfterCorrect)));
   await db.runAsync(
     `UPDATE settings SET display_limit = ? WHERE id = 1`,
     clamped
@@ -55,6 +86,22 @@ export async function setActiveDeckId(
     `UPDATE settings SET active_deck_id = ? WHERE id = 1`,
     deckId
   );
+}
+
+export async function setModeWeights(
+  db: SQLiteDatabase,
+  weights: ModeWeights
+): Promise<ModeWeights> {
+  const clean = sanitizeModeWeights(weights);
+  await db.runAsync(
+    `UPDATE settings
+     SET mode_weight_flashcard = ?, mode_weight_choice = ?, mode_weight_typed = ?
+     WHERE id = 1`,
+    clean.flashcard,
+    clean.choice,
+    clean.typed
+  );
+  return clean;
 }
 
 export async function setStudyReminder(

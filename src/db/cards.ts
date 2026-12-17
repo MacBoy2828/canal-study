@@ -34,7 +34,7 @@ function mapRow(row: CardRow): Flashcard {
   };
 }
 
-function createId(): string {
+export function createCardId(): string {
   return `card_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
@@ -69,7 +69,7 @@ export async function createCard(
 ): Promise<Flashcard> {
   const now = Date.now();
   const card: Flashcard = {
-    id: createId(),
+    id: createCardId(),
     deckId,
     sourceText: input.sourceText.trim(),
     destinationText: input.destinationText.trim(),
@@ -132,14 +132,16 @@ export async function gradeCard(
   db: SQLiteDatabase,
   id: string,
   correct: boolean,
-  displayLimit: number
+  archiveAfterCorrect: number
 ): Promise<Flashcard | null> {
   const existing = await getCardById(db, id);
   if (!existing) return null;
 
   const timesShown = existing.timesShown + 1;
   const timesCorrect = existing.timesCorrect + (correct ? 1 : 0);
-  const status = timesShown >= displayLimit ? 'archived' : existing.status;
+  // Archive only once the card has been answered correctly enough times;
+  // cards you keep getting wrong stay in study.
+  const status = timesCorrect >= archiveAfterCorrect ? 'archived' : existing.status;
   const updatedAt = Date.now();
 
   await db.runAsync(
@@ -176,27 +178,28 @@ export async function restoreCard(
 }
 
 /**
- * Keep study/archive pools in sync with the display limit:
- * - archived cards with fewer shows than the new limit return to study
- * - active cards that already meet/exceed the new limit move to archive
+ * Keep study/archive pools in sync with "archive after N correct answers"
+ * (applies to all pairs):
+ * - archived cards with fewer than N correct answers return to study
+ * - active cards with at least N correct answers move to the archive
  */
-export async function reconcileStatusesForDisplayLimit(
+export async function reconcileArchiveStatuses(
   db: SQLiteDatabase,
-  displayLimit: number
+  archiveAfterCorrect: number
 ): Promise<void> {
-  const clamped = Math.max(1, Math.min(100, Math.round(displayLimit)));
+  const clamped = Math.max(1, Math.min(100, Math.round(archiveAfterCorrect)));
   const now = Date.now();
   await db.runAsync(
     `UPDATE cards
      SET status = 'active', updated_at = ?
-     WHERE status = 'archived' AND times_shown < ?`,
+     WHERE status = 'archived' AND times_correct < ?`,
     now,
     clamped
   );
   await db.runAsync(
     `UPDATE cards
      SET status = 'archived', updated_at = ?
-     WHERE status = 'active' AND times_shown >= ?`,
+     WHERE status = 'active' AND times_correct >= ?`,
     now,
     clamped
   );

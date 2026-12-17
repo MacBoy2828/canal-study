@@ -14,6 +14,9 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Edge-to-edge Android no longer resizes the window for the keyboard;
+        // hide the tab bar so it does not sit on top of the keyboard.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.orange,
         tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: {

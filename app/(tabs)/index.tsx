@@ -1,4 +1,6 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -11,6 +13,9 @@ import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
 import { useStudySession } from '@/src/hooks/useStudySession';
 import { colors, fonts, motion, radius, spacing } from '@/src/theme';
+
+/** Room under a typed-answer field for its Check button. */
+const TYPED_KEYBOARD_GAP = 90;
 
 export default function StudyScreen() {
   const {
@@ -27,6 +32,9 @@ export default function StudyScreen() {
     answerChoice,
     confirmChoice,
     pickedOption,
+    submitTyped,
+    typedAnswer,
+    typedComparison,
   } = useStudySession();
 
   if (loading) {
@@ -72,39 +80,77 @@ export default function StudyScreen() {
   }
 
   const isChoice = current.format === 'choice';
+  const isTyped = current.format === 'typed';
+  const choiceCorrect =
+    !!pickedOption &&
+    pickedOption.trim().toLocaleLowerCase() ===
+      current.answer.trim().toLocaleLowerCase();
+
+  const subtitle = isChoice
+    ? revealed
+      ? choiceCorrect
+        ? 'Correct · tap Continue'
+        : 'Incorrect · tap Continue'
+      : 'Choose the matching word'
+    : isTyped
+      ? revealed
+        ? typedComparison?.exact
+          ? 'Correct · tap Continue'
+          : 'Compare your answer'
+        : 'Type the answer'
+      : 'Tap to reveal · swipe to grade';
+
+  let actions: ReactNode = null;
+  if (isChoice) {
+    if (revealed) {
+      actions = <GradeButtons visible onContinue={() => void confirmChoice()} />;
+    }
+  } else if (isTyped) {
+    if (revealed && typedComparison) {
+      actions = typedComparison.exact ? (
+        <GradeButtons visible onContinue={() => void grade(true)} />
+      ) : (
+        <GradeButtons
+          visible
+          wrongLabel="Continue"
+          correctLabel="I was right anyway"
+          onWrong={() => void grade(false)}
+          onCorrect={() => void grade(true)}
+        />
+      );
+    }
+  } else {
+    actions = (
+      <GradeButtons
+        visible={revealed}
+        onWrong={() => void grade(false)}
+        onCorrect={() => void grade(true)}
+      />
+    );
+  }
 
   return (
     <ScreenBackground>
-      <BrandHeader
-        subtitle={
-          isChoice
-            ? revealed
-              ? pickedOption &&
-                pickedOption.trim().toLocaleLowerCase() ===
-                  current.answer.trim().toLocaleLowerCase()
-                ? 'Correct · tap Continue'
-                : 'Incorrect · tap Continue'
-              : 'Choose the matching word'
-            : 'Tap to reveal · swipe to grade'
-        }
-      />
+      <BrandHeader subtitle={subtitle} />
       <DeckSwitcher
         decks={decks}
         activeDeckId={activeDeck.id}
         onSelect={(id) => void select(id)}
       />
-      <ScrollView
+      {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
+      <KeyboardAwareScrollView
         style={styles.scroll}
         contentContainerStyle={styles.stage}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        bottomOffset={TYPED_KEYBOARD_GAP}
       >
         <Animated.View
-          key={current.card.id + current.mode + current.format + activeDeck.id}
+          key={current.drawId}
           entering={FadeIn.duration(motion.snappy)}
           style={styles.deckBlock}
         >
-          <SwipeDeck enabled={!isChoice && revealed} onGrade={grade}>
+          <SwipeDeck enabled={current.format === 'flashcard' && revealed} onGrade={grade}>
             <FlashCardFace
               prompt={current}
               revealed={revealed}
@@ -112,26 +158,18 @@ export default function StudyScreen() {
               pickedOption={pickedOption}
               onReveal={reveal}
               onChoose={answerChoice}
+              typedAnswer={typedAnswer}
+              typedComparison={typedComparison}
+              onSubmitTyped={submitTyped}
             />
           </SwipeDeck>
         </Animated.View>
-        {isChoice && revealed ? (
-          <GradeButtons
-            visible
-            onContinue={() => void confirmChoice()}
-          />
-        ) : !isChoice ? (
-          <GradeButtons
-            visible={revealed}
-            onWrong={() => void grade(false)}
-            onCorrect={() => void grade(true)}
-          />
-        ) : null}
+        {actions}
         <Text style={styles.poolHint}>
           {deckLabel(activeDeck)} · {poolSize} card
           {poolSize === 1 ? '' : 's'}
         </Text>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </ScreenBackground>
   );
 }

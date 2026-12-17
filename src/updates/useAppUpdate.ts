@@ -5,7 +5,11 @@ import Constants from 'expo-constants';
 
 import { getUpdatesConfig, isUpdatesConfigured } from './config';
 import { fetchLatestRelease, hasNewerRelease, type LatestRelease } from './github';
-import { downloadAndInstallApk, type DownloadProgress } from './installer';
+import {
+  deleteDownloadedApk,
+  downloadAndInstallApk,
+  type DownloadProgress,
+} from './installer';
 
 export type UpdateStatus =
   | 'idle'
@@ -91,6 +95,11 @@ export function useAppUpdate(options?: { checkOnMount?: boolean }) {
     },
     [localVersion]
   );
+
+  // Remove an update file left from a previous (installed or abandoned) update.
+  useEffect(() => {
+    void deleteDownloadedApk();
+  }, []);
 
   useEffect(() => {
     if (!checkOnMount) return;

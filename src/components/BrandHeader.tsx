@@ -5,7 +5,6 @@ import { colors, fonts, shadows, spacing } from '@/src/theme';
 
 type Props = {
   subtitle?: string;
-  light?: boolean;
 };
 
 export function BrandHeader({ subtitle }: Props) {
