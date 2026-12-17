@@ -25,12 +25,15 @@ import {
   pickImportFile,
   type ImportResult,
 } from '@/src/backup/backup';
+import { deckKey } from '@/src/backup/format';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { PairRow } from '@/src/components/PairRow';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
 import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
+import type { NewDeck } from '@/src/db/types';
 import {
   ARCHIVE_AFTER_CORRECT_MAX,
   ARCHIVE_AFTER_CORRECT_MIN,
@@ -63,6 +66,7 @@ export default function SettingsScreen() {
     activeDeck,
     archiveAfterCorrect,
     create,
+    update,
     remove,
     select,
     setArchiveAfterCorrect,
@@ -129,6 +133,23 @@ export default function SettingsScreen() {
       setToast(`Created ${deckLabel(deck)}`);
     } catch (err) {
       toast.showError('Couldn’t create the language pair. Please try again.', err);
+    }
+  };
+
+  /** Returns a message to show in the editor, or null when saved. */
+  const renamePair = async (id: string, input: NewDeck): Promise<string | null> => {
+    const key = deckKey(input.sourceLanguage, input.destinationLanguage);
+    const clash = decks.find(
+      (d) => d.id !== id && deckKey(d.sourceLanguage, d.destinationLanguage) === key
+    );
+    if (clash) return `You already have a pair called ${deckLabel(clash)}.`;
+    try {
+      await update(id, input);
+      setToast(`Renamed to ${input.sourceLanguage.trim()} → ${input.destinationLanguage.trim()}`);
+      return null;
+    } catch (err) {
+      toast.showError('Couldn’t rename the language pair. Please try again.', err);
+      return 'Not saved. Please try again.';
     }
   };
 
@@ -562,28 +583,15 @@ export default function SettingsScreen() {
             ) : null}
           </View>
         }
-        renderItem={({ item }) => {
-          const active = item.id === activeDeck?.id;
-          return (
-            <View style={[styles.pairRow, active && styles.pairRowActive]}>
-              <Pressable
-                style={styles.pairMain}
-                onPress={() => void select(item.id)}
-              >
-                <Text style={styles.pairLabel}>{deckLabel(item)}</Text>
-                <Text style={styles.pairMeta}>
-                  {active ? 'Active' : 'Tap to switch'}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => confirmDelete(item.id, deckLabel(item))}
-                style={styles.delete}
-              >
-                <Text style={styles.deleteText}>Delete</Text>
-              </Pressable>
-            </View>
-          );
-        }}
+        renderItem={({ item }) => (
+          <PairRow
+            deck={item}
+            active={item.id === activeDeck?.id}
+            onSelect={() => void select(item.id)}
+            onDelete={() => confirmDelete(item.id, deckLabel(item))}
+            onRename={(input) => renamePair(item.id, input)}
+          />
+        )}
         ListFooterComponent={
           <Text style={styles.about}>
             Canal Study stores everything on this device. Cards belong to a
@@ -748,43 +756,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 15,
     color: colors.slate,
-  },
-  pairRow: {
-    backgroundColor: colors.paper,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.paperEdge,
-    ...shadows.soft,
-  },
-  pairRowActive: {
-    borderColor: colors.orange,
-    backgroundColor: colors.white,
-  },
-  pairMain: {
-    flex: 1,
-    gap: 2,
-  },
-  pairLabel: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 17,
-    color: colors.ink,
-  },
-  pairMeta: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.tabInactive,
-  },
-  delete: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  deleteText: {
-    fontFamily: fonts.bodySemi,
-    color: colors.wrong,
-    fontSize: 14,
   },
   about: {
     marginTop: spacing.xl,
