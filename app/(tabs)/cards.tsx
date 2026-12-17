@@ -22,6 +22,7 @@ import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import type { Flashcard } from '@/src/db/types';
 import { useActiveCards } from '@/src/hooks/useCards';
@@ -37,6 +38,7 @@ export default function CardsScreen() {
   const { decks, activeDeck, select, archiveAfterCorrect } = useDecks();
   const { cards, loading, update, remove } = useActiveCards();
   const [query, setQuery] = useState('');
+  const toast = useToast();
   const [editing, setEditing] = useState<Flashcard | null>(null);
   const [sourceText, setSourceText] = useState('');
   const [destinationText, setDestinationText] = useState('');
@@ -72,8 +74,13 @@ export default function CardsScreen() {
       Alert.alert('Missing fields', 'Both sides of the card are required.');
       return;
     }
-    await update(editing.id, { sourceText, destinationText, exampleText });
-    setEditing(null);
+    try {
+      await update(editing.id, { sourceText, destinationText, exampleText });
+      setEditing(null);
+    } catch (err) {
+      // Keep the editor open with the text so nothing is lost.
+      toast.showError('Couldn’t save your changes. Please try again.', err);
+    }
   };
 
   const confirmDelete = (card: Flashcard) => {
@@ -82,7 +89,11 @@ export default function CardsScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => void remove(card.id),
+        onPress: () => {
+          remove(card.id).catch((err) =>
+            toast.showError('Couldn’t delete the card. Please try again.', err)
+          );
+        },
       },
     ]);
   };
@@ -282,6 +293,7 @@ export default function CardsScreen() {
           </KeyboardAwareScrollView>
         </Animated.View>
       ) : null}
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }

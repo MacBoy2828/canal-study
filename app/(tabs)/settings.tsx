@@ -29,7 +29,7 @@ import { BrandHeader } from '@/src/components/BrandHeader';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
-import { Toast } from '@/src/components/Toast';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import {
   ARCHIVE_AFTER_CORRECT_MAX,
@@ -85,7 +85,8 @@ export default function SettingsScreen() {
   const [limitValue, setLimitValue] = useState(String(archiveAfterCorrect));
   const [sourceLanguage, setSourceLanguage] = useState('');
   const [destinationLanguage, setDestinationLanguage] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
+  const setToast = toast.show;
   const [limitSaved, setLimitSaved] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [draftTime, setDraftTime] = useState<Date | null>(null);
@@ -106,7 +107,12 @@ export default function SettingsScreen() {
       );
       return;
     }
-    await setArchiveAfterCorrect(parsed);
+    try {
+      await setArchiveAfterCorrect(parsed);
+    } catch (err) {
+      toast.showError('Couldn’t save the setting. Please try again.', err);
+      return;
+    }
     setLimitSaved(true);
     setTimeout(() => setLimitSaved(false), 1600);
   };
@@ -116,10 +122,14 @@ export default function SettingsScreen() {
       setToast('Enter both source and destination languages');
       return;
     }
-    const deck = await create({ sourceLanguage, destinationLanguage });
-    setSourceLanguage('');
-    setDestinationLanguage('');
-    setToast(`Created ${deckLabel(deck)}`);
+    try {
+      const deck = await create({ sourceLanguage, destinationLanguage });
+      setSourceLanguage('');
+      setDestinationLanguage('');
+      setToast(`Created ${deckLabel(deck)}`);
+    } catch (err) {
+      toast.showError('Couldn’t create the language pair. Please try again.', err);
+    }
   };
 
   const confirmDelete = (id: string, label: string) => {
@@ -131,7 +141,11 @@ export default function SettingsScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => void remove(id),
+          onPress: () => {
+            remove(id).catch((err) =>
+              toast.showError('Couldn’t delete the language pair. Please try again.', err)
+            );
+          },
         },
       ]
     );
@@ -578,11 +592,7 @@ export default function SettingsScreen() {
         }
         contentContainerStyle={styles.list}
       />
-      <Toast
-        message={toast ?? ''}
-        visible={!!toast}
-        onHide={() => setToast(null)}
-      />
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }

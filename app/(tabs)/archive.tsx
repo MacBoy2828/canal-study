@@ -17,6 +17,7 @@ import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import { useArchivedCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
@@ -27,6 +28,7 @@ export default function ArchiveScreen() {
   const { decks, activeDeck, select } = useDecks();
   const { cards, loading, restore } = useArchivedCards();
   const [query, setQuery] = useState('');
+  const toast = useToast();
   const filtered = useMemo(() => filterCards(cards, query), [cards, query]);
 
   if (!activeDeck) {
@@ -114,7 +116,11 @@ export default function ArchiveScreen() {
                     </Text>
                   </View>
                   <PressableScale
-                    onPress={() => void restore(item.id)}
+                    onPress={() => {
+                      restore(item.id).catch((err) =>
+                        toast.showError('Couldn’t restore the card. Please try again.', err)
+                      );
+                    }}
                     style={styles.restore}
                   >
                     <Text style={styles.restoreText}>Restore</Text>
@@ -125,6 +131,7 @@ export default function ArchiveScreen() {
           )}
         </>
       )}
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }

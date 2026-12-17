@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -14,7 +14,7 @@ import { EmptyState } from '@/src/components/EmptyState';
 import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
-import { Toast } from '@/src/components/Toast';
+import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
@@ -31,12 +31,11 @@ export default function AddScreen() {
   const [destinationText, setDestinationText] = useState('');
   const [exampleText, setExampleText] = useState('');
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useToast();
+  const setToast = toast.show;
   const sourceRef = useRef<TextInputType>(null);
   const destinationRef = useRef<TextInputType>(null);
   const exampleRef = useRef<TextInputType>(null);
-
-  const hideToast = useCallback(() => setToast(null), []);
 
   const onSave = async () => {
     if (!activeDeck) {
@@ -59,6 +58,9 @@ export default function AddScreen() {
       requestAnimationFrame(() => {
         sourceRef.current?.focus();
       });
+    } catch (err) {
+      // Keep what was typed so nothing is lost; the user can retry.
+      toast.showError('Couldn’t save the card. Please try again.', err);
     } finally {
       setSaving(false);
     }
@@ -174,7 +176,7 @@ export default function AddScreen() {
           </Text>
         </PressableScale>
       </KeyboardAwareScrollView>
-      <Toast message={toast ?? ''} visible={!!toast} onHide={hideToast} />
+      <Toast {...toast.props} />
     </ScreenBackground>
   );
 }
