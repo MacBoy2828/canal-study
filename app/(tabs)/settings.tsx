@@ -41,6 +41,7 @@ import {
 import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
+import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '@/src/study/dailyGoal';
 import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
 import {
   clampModeWeight,
@@ -75,6 +76,8 @@ export default function SettingsScreen() {
     refresh: refreshDecks,
     modeWeights,
     setModeWeights,
+    dailyGoal,
+    setDailyGoal,
   } = useDecks();
   const shares = modeShares(modeWeights);
   const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
@@ -426,6 +429,43 @@ export default function SettingsScreen() {
                 {limitSaved ? 'Saved' : 'Save limit'}
               </Text>
             </PressableScale>
+          </Surface>
+
+          <Surface delay={170}>
+            <Text style={styles.title}>Daily goal</Text>
+            <Text style={styles.copy}>
+              Cards to answer each day, over all pairs. The ring on the
+              Study screen fills up as you go.
+            </Text>
+            <View style={styles.modeRow}>
+              <View style={styles.modeText}>
+                <Text style={styles.modeLabel}>{dailyGoal} cards a day</Text>
+              </View>
+              <PressableScale
+                onPress={() =>
+                  setDailyGoal(dailyGoal - DAILY_GOAL_STEP).catch((err) =>
+                    toast.showError('Couldn’t save the daily goal.', err)
+                  )
+                }
+                disabled={dailyGoal <= DAILY_GOAL_MIN}
+                style={[styles.stepper, dailyGoal <= DAILY_GOAL_MIN && styles.buttonDisabled]}
+                accessibilityLabel="Lower daily goal"
+              >
+                <Text style={styles.stepperText}>−</Text>
+              </PressableScale>
+              <PressableScale
+                onPress={() =>
+                  setDailyGoal(dailyGoal + DAILY_GOAL_STEP).catch((err) =>
+                    toast.showError('Couldn’t save the daily goal.', err)
+                  )
+                }
+                disabled={dailyGoal >= DAILY_GOAL_MAX}
+                style={[styles.stepper, dailyGoal >= DAILY_GOAL_MAX && styles.buttonDisabled]}
+                accessibilityLabel="Raise daily goal"
+              >
+                <Text style={styles.stepperText}>+</Text>
+              </PressableScale>
+            </View>
           </Surface>
 
           <Surface delay={180}>

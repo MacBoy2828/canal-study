@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
 import { DEFAULT_MODE_WEIGHTS } from '@/src/study/studyFormat';
 
 /**
@@ -157,6 +158,11 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
     ['mode_weight_choice', DEFAULT_MODE_WEIGHTS.choice],
     ['mode_weight_typed', DEFAULT_MODE_WEIGHTS.typed],
   ] as const;
+  if (!cols.includes('daily_goal')) {
+    await db.execAsync(
+      `ALTER TABLE settings ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT ${DEFAULT_DAILY_GOAL}`
+    );
+  }
   for (const [column, fallback] of modeColumns) {
     if (!cols.includes(column)) {
       await db.execAsync(

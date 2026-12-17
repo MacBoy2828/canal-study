@@ -7,6 +7,7 @@ import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
+import { GoalRing } from '@/src/components/GoalRing';
 import { GradeButtons } from '@/src/components/GradeButtons';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -38,7 +39,18 @@ export default function StudyScreen() {
     typedComparison,
     focusRun,
     endFocus,
+    today,
+    dailyGoal,
   } = useStudySession();
+
+  const header = (subtitle: string) => (
+    <View style={styles.header}>
+      <View style={styles.headerText}>
+        <BrandHeader subtitle={subtitle} />
+      </View>
+      <GoalRing answered={today.answered} goal={dailyGoal} />
+    </View>
+  );
 
   if (focusRun?.done) {
     const { correct, answered, title } = focusRun;
@@ -173,7 +185,7 @@ export default function StudyScreen() {
 
   return (
     <ScreenBackground>
-      <BrandHeader subtitle={subtitle} />
+      {header(subtitle)}
       {focusRun ? (
         <View style={styles.focusBar}>
           <Text style={styles.focusText} numberOfLines={1}>
@@ -229,6 +241,14 @@ export default function StudyScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  headerText: {
+    flex: 1,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
