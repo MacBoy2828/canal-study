@@ -8,6 +8,7 @@ import { useDecks } from '@/src/hooks/useDecks';
 import { isRtlContent } from '@/src/i18n/rtl';
 import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
 import { GradeGuard } from '@/src/study/gradeGuard';
+import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
 import { selectNextCard } from '@/src/study/selectNextCard';
 import {
   pickStudyFormat,
@@ -136,6 +137,16 @@ export function useStudySession() {
   const recentCardIdsRef = useRef<string[]>([]);
   const drawCounterRef = useRef(0);
   const gradeGuardRef = useRef(new GradeGuard());
+  // Latest values for the async loader, without re-creating it each render.
+  const activeDeckRef = useRef(activeDeck);
+  activeDeckRef.current = activeDeck;
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  /** The pair (id + names) whose cards are loaded and shown. */
+  const loadedDeckKeyRef = useRef<string | null>(null);
+  const loadedDeckIdRef = useRef<string | null>(null);
+  const syncRunningRef = useRef(false);
+  const syncAgainRef = useRef(false);
 
   const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
     if (!deck || cards.length === 0) {
@@ -174,33 +185,75 @@ export function useStudySession() {
     setTypedAnswer(null);
   }, []);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  /**
+   * Loads the active pair's cards. Keeps the card on screen (and whether it
+   * was revealed or answered) when it is still valid, so switching tabs
+   * and coming back does not replace it. Runs one load at a time; calls
+   * that arrive meanwhile are folded into one follow-up load, made only if
+   * the pair changed in the meantime.
+   */
+  const sync = useCallback(async () => {
+    if (syncRunningRef.current) {
+      syncAgainRef.current = true;
+      return;
+    }
+    syncRunningRef.current = true;
     try {
-      if (!activeDeck) {
-        setPool([]);
-        setCurrent(null);
-        return;
-      }
-
-      const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
-      setPool(cards);
-      drawNext(cards, activeDeck);
+      do {
+        syncAgainRef.current = false;
+        const deck = activeDeckRef.current;
+        const key = deckKey(deck);
+        if (!deck) {
+          loadedDeckKeyRef.current = null;
+          loadedDeckIdRef.current = null;
+          setPool([]);
+          drawNext([], null);
+          continue;
+        }
+        if (key !== loadedDeckKeyRef.current && !currentRef.current) {
+          // Only show the spinner when nothing is on screen yet; hiding a
+          // card would also throw away a half-typed answer.
+          setLoading(true);
+        }
+        const cards = await cardsDb.listCards(db, deck.id, 'active');
+        if (deckKey(activeDeckRef.current) !== key) {
+          // The pair changed while loading: load again for the new one.
+          syncAgainRef.current = true;
+          continue;
+        }
+        setPool(cards);
+        const shown = currentRef.current?.card ?? null;
+        if (!canKeepCard(shown, loadedDeckKeyRef.current, key, cards)) {
+          if (loadedDeckIdRef.current !== deck.id) {
+            // Another pair: its recent-card history does not apply.
+            recentCardIdsRef.current = [];
+          }
+          drawNext(cards, deck);
+        }
+        loadedDeckKeyRef.current = key;
+        loadedDeckIdRef.current = deck.id;
+      } while (
+        syncAgainRef.current &&
+        deckKey(activeDeckRef.current) !== loadedDeckKeyRef.current
+      );
     } finally {
+      syncRunningRef.current = false;
+      syncAgainRef.current = false;
       setLoading(false);
     }
-  }, [activeDeck, db, drawNext]);
+  }, [db, drawNext]);
 
+  // Coming back to the tab: refresh the pool, keep the card if still valid.
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-    }, [refresh])
+      void sync();
+    }, [sync])
   );
 
+  // Pair switched (or renamed) while this screen stays mounted.
   useEffect(() => {
-    recentCardIdsRef.current = [];
-    void refresh();
-  }, [activeDeck?.id, refresh]);
+    void sync();
+  }, [activeDeck?.id, activeDeck?.sourceLanguage, activeDeck?.destinationLanguage, sync]);
 
   const reveal = useCallback(() => {
     setRevealed(true);
@@ -277,6 +330,6 @@ export function useStudySession() {
     submitTyped,
     typedAnswer,
     typedComparison,
-    refresh,
+    refresh: sync,
   };
 }
