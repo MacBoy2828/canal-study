@@ -7,6 +7,7 @@ import { claimNewMilestones, getMilestoneStats } from '@/src/db/milestones';
 import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
+import { refreshStudyReminder } from '@/src/reminders/refreshStudyReminder';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { isRtlContent } from '@/src/i18n/rtl';
 import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
@@ -370,6 +371,10 @@ export function useStudySession() {
         ) {
           const streak = computeStreak(await getStudyDays(db), after.day);
           setGoalSummary({ today: after, goal: dailyGoal, streak });
+        }
+        if (before && before.answered === 0 && after.answered > 0) {
+          // First answer today: the reminders now mention the streak.
+          void refreshStudyReminder(db);
         }
         const stats = await getMilestoneStats(db, after.day, after.answered, dailyGoal);
         const fresh = await claimNewMilestones(db, stats);

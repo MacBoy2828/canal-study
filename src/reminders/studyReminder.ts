@@ -3,6 +3,10 @@ import Constants from 'expo-constants';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Platform } from 'react-native';
 
+import type { Streak } from '@/src/study/streak';
+
+import { GENERIC_REMINDER, reminderText } from './reminderText';
+
 export const STUDY_REMINDER_ID = 'canal-study-daily-reminder';
 export const STUDY_REMINDER_CHANNEL_ID = 'study-reminders';
 /**
@@ -169,7 +173,7 @@ export async function cancelStudyReminder(): Promise<void> {
 export async function scheduleStudyReminder(
   hour: number,
   minute: number,
-  options: { prompt?: boolean } = {}
+  options: { prompt?: boolean; streak?: Streak | null } = {}
 ): Promise<boolean> {
   const Notifications = loadNotifications();
   if (!Notifications) return false;
@@ -185,8 +189,7 @@ export async function scheduleStudyReminder(
   await cancelAllReminderNotifications();
 
   const content = {
-    title: 'Time to study',
-    body: 'A few minutes with Canal Study keeps your words fresh.',
+    ...GENERIC_REMINDER,
     sound: true as const,
     ...(Platform.OS === 'android'
       ? { channelId: STUDY_REMINDER_CHANNEL_ID }
@@ -203,7 +206,8 @@ export async function scheduleStudyReminder(
       dates.map((date, index) =>
         Notifications.scheduleNotificationAsync({
           identifier: `${STUDY_REMINDER_ID}-${index}`,
-          content,
+          // Today's and tomorrow's reminders mention the streak.
+          content: { ...content, ...reminderText(date, options.streak ?? null) },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date,
@@ -240,6 +244,8 @@ export function syncStudyReminder(options: {
   hour: number;
   minute: number;
   prompt?: boolean;
+  /** For streak-aware reminder text (Android). */
+  streak?: Streak | null;
 }): Promise<boolean> {
   const run = async (): Promise<boolean> => {
     if (!areStudyRemindersAvailable()) return false;
@@ -249,6 +255,7 @@ export function syncStudyReminder(options: {
     }
     return scheduleStudyReminder(options.hour, options.minute, {
       prompt: options.prompt,
+      streak: options.streak,
     });
   };
   const result = syncQueue.then(run, run);
