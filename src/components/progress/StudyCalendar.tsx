@@ -21,15 +21,20 @@ export const HEAT_COLORS = [
   colors.orange,
 ] as const;
 
+/** Missed days that a streak freeze covered. */
+export const FREEZE_COLOR = 'rgba(70, 140, 200, 0.35)';
+
 type Props = {
   rows: DayTotals[];
   today: DayKey;
+  frozenDays?: readonly DayKey[];
   accessibilityLabel: string;
 };
 
 /** Study days as a calendar: one column per week, Monday at the top. */
-export function StudyCalendar({ rows, today, accessibilityLabel }: Props) {
+export function StudyCalendar({ rows, today, frozenDays = [], accessibilityLabel }: Props) {
   const [width, setWidth] = useState(0);
+  const frozen = useMemo(() => new Set(frozenDays), [frozenDays]);
   const weeks = Math.max(
     1,
     Math.min(MAX_WEEKS, Math.floor((width - LABEL_WIDTH + GAP) / (CELL + GAP)))
@@ -77,7 +82,11 @@ export function StudyCalendar({ rows, today, accessibilityLabel }: Props) {
                       width={CELL}
                       height={CELL}
                       rx={3}
-                      fill={HEAT_COLORS[cell.level]}
+                      fill={
+                        cell.level === 0 && frozen.has(cell.day)
+                          ? FREEZE_COLOR
+                          : HEAT_COLORS[cell.level]
+                      }
                       stroke={cell.day === today ? colors.ink : undefined}
                       strokeWidth={cell.day === today ? 1.5 : 0}
                     />
@@ -87,6 +96,12 @@ export function StudyCalendar({ rows, today, accessibilityLabel }: Props) {
             </Svg>
           </View>
           <View style={styles.legend}>
+            {frozen.size > 0 ? (
+              <>
+                <View style={[styles.legendCell, { backgroundColor: FREEZE_COLOR }]} />
+                <Text style={[chartStyles.axis, styles.legendGap]}>freeze</Text>
+              </>
+            ) : null}
             <Text style={chartStyles.axis}>Less</Text>
             {HEAT_COLORS.map((c) => (
               <View key={c} style={[styles.legendCell, { backgroundColor: c }]} />
@@ -124,6 +139,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 4,
     marginTop: 8,
+  },
+  legendGap: {
+    marginRight: 10,
   },
   legendCell: {
     width: 11,

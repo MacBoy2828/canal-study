@@ -186,9 +186,18 @@ export default function ProgressScreen() {
             </View>
           </View>
           <View style={styles.divider} />
+          <View style={styles.freezeRow}>
+            <Ionicons name="snow-outline" size={16} color={colors.slate} />
+            <Text style={[styles.small, styles.freezeText]}>
+              {streak.freezesLeftThisWeek > 0
+                ? 'Streak freeze ready: one missed day this week won’t break your streak.'
+                : 'This week’s streak freeze is used. A new one comes on Monday.'}
+            </Text>
+          </View>
           <StudyCalendar
             rows={data.rows}
             today={data.today}
+            frozenDays={streak.frozenDays}
             accessibilityLabel={`Study calendar. Current streak ${streak.current} days, best ${streak.best} days.`}
           />
         </Surface>
@@ -398,6 +407,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBold,
     fontSize: 20,
     color: colors.ink,
+  },
+  freezeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  freezeText: {
+    flex: 1,
   },
   divider: {
     height: 1,
