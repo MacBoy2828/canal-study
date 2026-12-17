@@ -30,6 +30,8 @@ export type Settings = {
   reminderHour: number;
   reminderMinute: number;
   modeWeights: ModeWeights;
+  /** Cards to answer per day. */
+  dailyGoal: number;
 };
 
 export type StudyMode = 'source-to-dest' | 'dest-to-source';

@@ -17,9 +17,11 @@ import {
   looksLikeJson,
   parseBackup,
   parseCsv,
+  reviewKey,
   serializeBackup,
   serializeCsv,
   type BackupDeck,
+  type BackupReview,
   type ImportCard,
 } from './format';
 
@@ -54,6 +56,57 @@ async function readDeckCards(db: SQLiteDatabase, deckId: string): Promise<Backup
   }));
 }
 
+type ReviewRow = {
+  reviewed_at: number;
+  day: string;
+  correct: number;
+  mode: BackupReview['mode'];
+  direction: BackupReview['direction'];
+  duration_ms: number;
+  archived: number;
+  source_text: string | null;
+  destination_text: string | null;
+};
+
+const REVIEW_COLUMNS = `r.reviewed_at, r.day, r.correct, r.mode, r.direction, r.duration_ms,
+            r.archived, c.source_text, c.destination_text
+       FROM reviews r
+       LEFT JOIN cards c ON c.id = r.card_id`;
+
+function toBackupReview(row: ReviewRow): BackupReview {
+  return {
+    ...(row.source_text !== null && row.destination_text !== null
+      ? { sourceText: row.source_text, destinationText: row.destination_text }
+      : {}),
+    at: row.reviewed_at,
+    day: row.day,
+    correct: row.correct === 1,
+    mode: row.mode,
+    direction: row.direction,
+    durationMs: row.duration_ms,
+    archived: row.archived === 1,
+  };
+}
+
+/** A pair's answer history, oldest first. */
+async function readDeckHistory(db: SQLiteDatabase, deckId: string): Promise<BackupReview[]> {
+  const rows = await db.getAllAsync<ReviewRow>(
+    `SELECT ${REVIEW_COLUMNS} WHERE r.deck_id = ? ORDER BY r.reviewed_at, r.id`,
+    deckId
+  );
+  return rows.map(toBackupReview);
+}
+
+/** Answers from pairs that no longer exist. */
+async function readOtherHistory(db: SQLiteDatabase): Promise<BackupReview[]> {
+  const rows = await db.getAllAsync<ReviewRow>(
+    `SELECT ${REVIEW_COLUMNS}
+      WHERE r.deck_id NOT IN (SELECT id FROM decks)
+      ORDER BY r.reviewed_at, r.id`
+  );
+  return rows.map((row) => toBackupReview({ ...row, source_text: null, destination_text: null }));
+}
+
 // ---------------------------------------------------------------- export
 
 export type ExportResult = { cardCount: number; deckCount: number };
@@ -78,8 +131,12 @@ async function shareText(fileName: string, content: string, mimeType: string, ti
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: title });
 }
 
-/** JSON backup of every pair, or only `deck` when given. */
-export async function exportJson(db: SQLiteDatabase, deck?: Deck): Promise<ExportResult> {
+/** The JSON backup text of every pair, or only `deck` when given. */
+export async function buildBackupJson(
+  db: SQLiteDatabase,
+  deck?: Deck,
+  now = new Date()
+): Promise<ExportResult & { text: string }> {
   const decks = deck ? [deck] : await listDecks(db);
   const backupDecks: BackupDeck[] = [];
   for (const item of decks) {
@@ -87,16 +144,26 @@ export async function exportJson(db: SQLiteDatabase, deck?: Deck): Promise<Expor
       sourceLanguage: item.sourceLanguage,
       destinationLanguage: item.destinationLanguage,
       cards: await readDeckCards(db, item.id),
+      history: await readDeckHistory(db, item.id),
     });
   }
-  const name = deck
-    ? `canal-study-${fileSafe(deck.sourceLanguage)}-${fileSafe(deck.destinationLanguage)}-${dateStamp()}.json`
-    : `canal-study-backup-${dateStamp()}.json`;
-  await shareText(name, serializeBackup(backupDecks), 'application/json', 'Export Canal Study cards');
+  // A full backup also keeps answers of deleted pairs (study days count).
+  const otherHistory = deck ? [] : await readOtherHistory(db);
   return {
+    text: serializeBackup(backupDecks, now, otherHistory),
     deckCount: backupDecks.length,
     cardCount: backupDecks.reduce((sum, d) => sum + d.cards.length, 0),
   };
+}
+
+/** Shares a JSON backup of every pair, or only `deck` when given. */
+export async function exportJson(db: SQLiteDatabase, deck?: Deck): Promise<ExportResult> {
+  const { text, deckCount, cardCount } = await buildBackupJson(db, deck);
+  const name = deck
+    ? `canal-study-${fileSafe(deck.sourceLanguage)}-${fileSafe(deck.destinationLanguage)}-${dateStamp()}.json`
+    : `canal-study-backup-${dateStamp()}.json`;
+  await shareText(name, text, 'application/json', 'Export Canal Study cards');
+  return { deckCount, cardCount };
 }
 
 /** CSV of one pair: source, translation, example (active and archived cards). */
@@ -118,7 +185,73 @@ export type ImportResult = {
   /** Pairs created because the backup had a pair this phone did not. */
   createdDecks: string[];
   format: 'json' | 'csv';
+  /** Answers added to the study history (JSON backups). */
+  historyAdded: number;
+  /** Answers already in the history. */
+  historySkipped: number;
 };
+
+/**
+ * Adds history entries, skipping answers already recorded (same moment,
+ * result, mode and direction). Cards are matched by word and translation;
+ * entries for cards that are gone keep only the pair. Returns [added, skipped].
+ */
+async function addHistory(
+  db: SQLiteDatabase,
+  deckId: string,
+  history: BackupReview[],
+  seen: Set<string>
+): Promise<[number, number]> {
+  if (history.length === 0) return [0, 0];
+  const cardIds = new Map<string, string>();
+  if (deckId) {
+    const rows = await db.getAllAsync<{ id: string; source_text: string; destination_text: string }>(
+      `SELECT id, source_text, destination_text FROM cards WHERE deck_id = ?`,
+      deckId
+    );
+    for (const row of rows) cardIds.set(duplicateKey(row.source_text, row.destination_text), row.id);
+  }
+  let added = 0;
+  let skipped = 0;
+  for (const review of history) {
+    const cardId =
+      review.sourceText && review.destinationText
+        ? cardIds.get(duplicateKey(review.sourceText, review.destinationText)) ?? ''
+        : '';
+    const key = reviewKey(review.at, review.correct, review.mode, review.direction);
+    if (seen.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(key);
+    await db.runAsync(
+      `INSERT INTO reviews
+         (card_id, deck_id, reviewed_at, day, correct, mode, direction, duration_ms, archived)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      cardId,
+      deckId,
+      review.at,
+      review.day,
+      review.correct ? 1 : 0,
+      review.mode,
+      review.direction,
+      review.durationMs,
+      review.archived ? 1 : 0
+    );
+    added += 1;
+  }
+  return [added, skipped];
+}
+
+async function existingReviewKeys(db: SQLiteDatabase): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{
+    reviewed_at: number;
+    correct: number;
+    mode: string;
+    direction: string;
+  }>(`SELECT reviewed_at, correct, mode, direction FROM reviews`);
+  return new Set(rows.map((r) => reviewKey(r.reviewed_at, r.correct === 1, r.mode, r.direction)));
+}
 
 async function existingKeys(db: SQLiteDatabase, deckId: string): Promise<Set<string>> {
   const rows = await db.getAllAsync<{ source_text: string; destination_text: string }>(
@@ -189,8 +322,15 @@ export async function importText(
       invalid: parsed.invalid,
       createdDecks: [],
       format: 'json',
+      historyAdded: 0,
+      historySkipped: 0,
     };
     await db.withExclusiveTransactionAsync(async (txn) => {
+      const seenReviews = await existingReviewKeys(txn);
+      const countHistory = ([added, skipped]: [number, number]) => {
+        result.historyAdded += added;
+        result.historySkipped += skipped;
+      };
       const byName = new Map(
         (await listDecks(txn)).map((d) => [deckKey(d.sourceLanguage, d.destinationLanguage), d])
       );
@@ -208,7 +348,9 @@ export async function importText(
         const [added, skipped] = await addCards(txn, deck.id, item.cards);
         result.added += added;
         result.skipped += skipped;
+        countHistory(await addHistory(txn, deck.id, item.history, seenReviews));
       }
+      countHistory(await addHistory(txn, '', parsed.otherHistory, seenReviews));
       // Imported cards follow this phone's "archive after N correct" setting.
       const { archiveAfterCorrect } = await getSettings(txn);
       await reconcileArchiveStatuses(txn, archiveAfterCorrect);
@@ -226,6 +368,8 @@ export async function importText(
     invalid: parsed.invalid,
     createdDecks: [],
     format: 'csv',
+    historyAdded: 0,
+    historySkipped: 0,
   };
   await db.withExclusiveTransactionAsync(async (txn) => {
     const [added, skipped] = await addCards(txn, activeDeck.id, parsed.cards);

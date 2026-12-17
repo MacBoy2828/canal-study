@@ -15,9 +15,11 @@ import {
   getSettings,
   setActiveDeckId,
   setArchiveAfterCorrect as saveArchiveAfterCorrect,
+  setDailyGoal as saveDailyGoal,
   setModeWeights as saveModeWeights,
 } from '@/src/db/settings';
 import type { Deck, NewDeck } from '@/src/db/types';
+import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
 import { DEFAULT_MODE_WEIGHTS, type ModeWeights } from '@/src/study/studyFormat';
 
 type DecksContextValue = {
@@ -34,6 +36,9 @@ type DecksContextValue = {
   /** How often each study format appears. */
   modeWeights: ModeWeights;
   setModeWeights: (value: ModeWeights) => Promise<void>;
+  /** Cards to answer per day. */
+  dailyGoal: number;
+  setDailyGoal: (value: number) => Promise<void>;
 };
 
 const DecksContext = createContext<DecksContextValue | null>(null);
@@ -44,6 +49,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
   const [activeDeck, setActiveDeck] = useState<Deck | null>(null);
   const [archiveAfterCorrect, setArchiveAfterCorrectState] = useState(10);
   const [modeWeights, setModeWeightsState] = useState<ModeWeights>(DEFAULT_MODE_WEIGHTS);
+  const [dailyGoal, setDailyGoalState] = useState(DEFAULT_DAILY_GOAL);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -56,6 +62,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       setDecks(allDecks);
       setArchiveAfterCorrectState(settings.archiveAfterCorrect);
       setModeWeightsState(settings.modeWeights);
+      setDailyGoalState(settings.dailyGoal);
 
       let current: Deck | null = null;
       if (settings.activeDeckId) {
@@ -139,6 +146,13 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db]
   );
 
+  const setDailyGoal = useCallback(
+    async (value: number) => {
+      setDailyGoalState(await saveDailyGoal(db, value));
+    },
+    [db]
+  );
+
   const value = useMemo(
     () => ({
       decks,
@@ -153,6 +167,8 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
+      dailyGoal,
+      setDailyGoal,
     }),
     [
       decks,
@@ -167,6 +183,8 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
+      dailyGoal,
+      setDailyGoal,
     ]
   );
 

@@ -4,12 +4,30 @@
  * Pure functions only (no database or file access) so they are easy to test.
  *
  * - JSON: a full backup. Every language pair with all of its cards,
- *   including archived ones, their counters and dates.
+ *   including archived ones, their counters and dates, and the answer
+ *   history (optional, so older app versions can still read the cards).
  * - CSV: one pair's words as `source,translation,example` rows.
  */
 
 export const BACKUP_APP_ID = 'canal-study';
 export const BACKUP_FORMAT_VERSION = 1;
+
+/** One answer from the study history. */
+export type BackupReview = {
+  /** The card answered; left out when that card was deleted. */
+  sourceText?: string;
+  destinationText?: string;
+  /** Milliseconds since 1970. */
+  at: number;
+  /** Local day it was given ("YYYY-MM-DD"), as streaks count it. */
+  day: string;
+  correct: boolean;
+  mode: 'flashcard' | 'choice' | 'typed';
+  direction: 'source-to-dest' | 'dest-to-source';
+  durationMs: number;
+  /** This answer moved the card to the Archive. */
+  archived: boolean;
+};
 
 export type BackupCard = {
   sourceText: string;
@@ -26,6 +44,7 @@ export type BackupDeck = {
   sourceLanguage: string;
   destinationLanguage: string;
   cards: BackupCard[];
+  history?: BackupReview[];
 };
 
 export type BackupFile = {
@@ -33,6 +52,8 @@ export type BackupFile = {
   format: typeof BACKUP_FORMAT_VERSION;
   exportedAt: string;
   decks: BackupDeck[];
+  /** Answers from pairs that were deleted (they still count for streaks). */
+  otherHistory?: BackupReview[];
 };
 
 /** A card read from a file, before it is added to a pair. */
@@ -66,12 +87,17 @@ export function deckKey(sourceLanguage: string, destinationLanguage: string): st
 
 // ---------------------------------------------------------------- JSON
 
-export function serializeBackup(decks: BackupDeck[], now = new Date()): string {
+export function serializeBackup(
+  decks: BackupDeck[],
+  now = new Date(),
+  otherHistory: BackupReview[] = []
+): string {
   const file: BackupFile = {
     app: BACKUP_APP_ID,
     format: BACKUP_FORMAT_VERSION,
     exportedAt: now.toISOString(),
     decks,
+    ...(otherHistory.length > 0 ? { otherHistory } : {}),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
@@ -93,10 +119,76 @@ function asTime(value: unknown): number | undefined {
 }
 
 export type ParsedBackup = {
-  decks: { sourceLanguage: string; destinationLanguage: string; cards: ImportCard[] }[];
+  decks: {
+    sourceLanguage: string;
+    destinationLanguage: string;
+    cards: ImportCard[];
+    history: BackupReview[];
+  }[];
+  otherHistory: BackupReview[];
   /** Cards missing a word or a translation. */
   invalid: number;
+  /** History entries that could not be read. */
+  invalidHistory: number;
 };
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MODES = ['flashcard', 'choice', 'typed'] as const;
+const MAX_DURATION_MS = 60_000;
+
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** A history entry from a file, or null when it has no usable time. */
+export function parseReview(raw: unknown): BackupReview | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const at = asTime(r.at);
+  if (at === undefined) return null;
+  const sourceText = asText(r.sourceText);
+  const destinationText = asText(r.destinationText);
+  const day = typeof r.day === 'string' && DAY_PATTERN.test(r.day) ? r.day : localDay(at);
+  return {
+    ...(sourceText && destinationText ? { sourceText, destinationText } : {}),
+    at,
+    day,
+    correct: r.correct === true || r.correct === 1,
+    mode: MODES.includes(r.mode as never) ? (r.mode as BackupReview['mode']) : 'flashcard',
+    direction: r.direction === 'dest-to-source' ? 'dest-to-source' : 'source-to-dest',
+    durationMs: Math.min(asCount(r.durationMs), MAX_DURATION_MS),
+    archived: r.archived === true || r.archived === 1,
+  };
+}
+
+function parseHistory(raw: unknown): { history: BackupReview[]; invalid: number } {
+  if (!Array.isArray(raw)) return { history: [], invalid: 0 };
+  const history: BackupReview[] = [];
+  let invalid = 0;
+  for (const item of raw) {
+    const review = parseReview(item);
+    if (review) history.push(review);
+    else invalid += 1;
+  }
+  return { history, invalid };
+}
+
+/**
+ * Two history entries are the same answer when these match. Pair and card
+ * ids are left out on purpose: answers of deleted cards or pairs come back
+ * from a backup without them. One person never gives two answers in the
+ * same millisecond.
+ */
+export function reviewKey(
+  at: number,
+  correct: boolean,
+  mode: string,
+  direction: string
+): string {
+  return `${at}|${correct ? 1 : 0}|${mode}|${direction}`;
+}
 
 export function parseBackup(text: string): ParsedBackup {
   let data: unknown;
@@ -121,6 +213,7 @@ export function parseBackup(text: string): ParsedBackup {
   }
 
   let invalid = 0;
+  let invalidHistory = 0;
   const decks: ParsedBackup['decks'] = [];
   for (const rawDeck of (data as { decks: unknown[] }).decks) {
     if (!rawDeck || typeof rawDeck !== 'object') continue;
@@ -128,10 +221,13 @@ export function parseBackup(text: string): ParsedBackup {
     const sourceLanguage = asText(deck.sourceLanguage);
     const destinationLanguage = asText(deck.destinationLanguage);
     const rawCards = Array.isArray(deck.cards) ? deck.cards : [];
+    const history = parseHistory(deck.history);
     if (!sourceLanguage || !destinationLanguage) {
       invalid += rawCards.length;
+      invalidHistory += history.history.length + history.invalid;
       continue;
     }
+    invalidHistory += history.invalid;
     const cards: ImportCard[] = [];
     for (const rawCard of rawCards) {
       const card = (rawCard ?? {}) as Record<string, unknown>;
@@ -153,9 +249,11 @@ export function parseBackup(text: string): ParsedBackup {
         updatedAt: asTime(card.updatedAt),
       });
     }
-    decks.push({ sourceLanguage, destinationLanguage, cards });
+    decks.push({ sourceLanguage, destinationLanguage, cards, history: history.history });
   }
-  return { decks, invalid };
+  const other = parseHistory((data as { otherHistory?: unknown }).otherHistory);
+  invalidHistory += other.invalid;
+  return { decks, otherHistory: other.history, invalid, invalidHistory };
 }
 
 // ---------------------------------------------------------------- CSV

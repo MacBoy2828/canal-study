@@ -3,13 +3,29 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as cardsDb from '@/src/db/cards';
+import { claimNewMilestones, getMilestoneStats } from '@/src/db/milestones';
+import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
+import { answerHaptic } from '@/src/feedback/haptics';
 import { useDecks } from '@/src/hooks/useDecks';
+import { refreshStudyReminder } from '@/src/reminders/refreshStudyReminder';
+import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { isRtlContent } from '@/src/i18n/rtl';
 import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
+import {
+  nextFocusCard,
+  recordFocusAnswer,
+  startFocusRun,
+  type FocusRun,
+} from '@/src/study/focusRun';
+import { justReachedGoal } from '@/src/study/dailyGoal';
+import { dayKey } from '@/src/study/days';
 import { GradeGuard } from '@/src/study/gradeGuard';
+import { emptyDay, type DayTotals } from '@/src/study/progress';
 import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
+import type { Milestone } from '@/src/study/milestones';
 import { selectNextCard } from '@/src/study/selectNextCard';
+import { computeStreak, type Streak } from '@/src/study/streak';
 import {
   pickStudyFormat,
   type ModeWeights,
@@ -122,9 +138,42 @@ function buildPrompt(
   };
 }
 
+/** Shown once when today's answers reach the daily goal. */
+export type GoalSummary = {
+  today: DayTotals;
+  goal: number;
+  streak: Streak;
+};
+
 export function useStudySession() {
   const db = useSQLiteContext();
-  const { activeDeck, archiveAfterCorrect, select, decks, modeWeights } = useDecks();
+  const { activeDeck, archiveAfterCorrect, select, decks, modeWeights, dailyGoal } = useDecks();
+  /** Answers given today (all pairs), for the daily goal. */
+  const [today, setToday] = useState<DayTotals>(() => emptyDay(dayKey(new Date())));
+  const todayRef = useRef(today);
+  const todayLoadedRef = useRef(false);
+  const loadToday = useCallback(async () => {
+    const day = dayKey(new Date());
+    const rows = await getDayTotals(db, day);
+    const totals = rows.find((row) => row.day === day) ?? emptyDay(day);
+    todayRef.current = totals;
+    todayLoadedRef.current = true;
+    setToday(totals);
+    return totals;
+  }, [db]);
+  const [goalSummary, setGoalSummary] = useState<GoalSummary | null>(null);
+  const dismissGoalSummary = useCallback(() => setGoalSummary(null), []);
+  /** Badges earned with the last answer, not shown yet. */
+  const [newBadges, setNewBadges] = useState<Milestone[]>([]);
+  const dismissBadges = useCallback(() => setNewBadges([]), []);
+  const { focus, end: endFocus } = useStudyFocus();
+  /** A short run over a fixed list of cards (e.g. hardest words), if any. */
+  const focusRunRef = useRef<FocusRun | null>(null);
+  const [focusRun, setFocusRunState] = useState<FocusRun | null>(null);
+  const setFocusRun = useCallback((run: FocusRun | null) => {
+    focusRunRef.current = run;
+    setFocusRunState(run);
+  }, []);
   const [pool, setPool] = useState<Flashcard[]>([]);
   const [current, setCurrent] = useState<StudyPrompt | null>(null);
   const [revealed, setRevealed] = useState(false);
@@ -137,6 +186,8 @@ export function useStudySession() {
   const recentCardIdsRef = useRef<string[]>([]);
   const drawCounterRef = useRef(0);
   const gradeGuardRef = useRef(new GradeGuard());
+  /** When the current card appeared, for "time studied". */
+  const shownAtRef = useRef(0);
   // Latest values for the async loader, without re-creating it each render.
   const activeDeckRef = useRef(activeDeck);
   activeDeckRef.current = activeDeck;
@@ -156,7 +207,20 @@ export function useStudySession() {
       setTypedAnswer(null);
       return;
     }
-    const card = selectNextCard(cards, recentCardIdsRef.current);
+    const run = focusRunRef.current;
+    let card: Flashcard | null;
+    if (run && run.deckId !== deck.id) {
+      // The run's pair is not loaded (yet): wait for it.
+      card = null;
+    } else if (run && !run.done) {
+      const next = nextFocusCard(run, new Set(cards.map((item) => item.id)));
+      setFocusRun(next.run);
+      card = next.cardId ? cards.find((item) => item.id === next.cardId) ?? null : null;
+    } else if (run) {
+      card = null;
+    } else {
+      card = selectNextCard(cards, recentCardIdsRef.current);
+    }
     if (!card) {
       setCurrent(null);
       setRevealed(false);
@@ -170,6 +234,7 @@ export function useStudySession() {
     ].slice(-8);
     const mode: StudyMode =
       Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
+    shownAtRef.current = Date.now();
     setCurrent(
       buildPrompt(
         ++drawCounterRef.current,
@@ -183,7 +248,7 @@ export function useStudySession() {
     setRevealed(false);
     setPickedOption(null);
     setTypedAnswer(null);
-  }, []);
+  }, [setFocusRun]);
 
   /**
    * Loads the active pair's cards. Keeps the card on screen (and whether it
@@ -243,11 +308,27 @@ export function useStudySession() {
     }
   }, [db, drawNext]);
 
+  // A focused run was started (or ended): replace the card on screen.
+  useEffect(() => {
+    const run = focusRunRef.current;
+    const started = !!focus && run?.focusId !== focus.id;
+    const ended = !focus && !!run;
+    if (!started && !ended) return;
+    setFocusRun(
+      focus ? startFocusRun(focus.id, focus.deckId, focus.title, focus.cardIds) : null
+    );
+    currentRef.current = null;
+    setCurrent(null);
+    loadedDeckKeyRef.current = null;
+    void sync();
+  }, [focus, setFocusRun, sync]);
+
   // Coming back to the tab: refresh the pool, keep the card if still valid.
   useFocusEffect(
     useCallback(() => {
       void sync();
-    }, [sync])
+      loadToday().catch(() => undefined);
+    }, [sync, loadToday])
   );
 
   // Pair switched (or renamed) while this screen stays mounted.
@@ -264,21 +345,54 @@ export function useStudySession() {
       if (!current || !activeDeck) return;
       // One grade per drawn card: ignore double taps and swipe + tap.
       if (!gradeGuardRef.current.begin(current.drawId)) return;
+      if (current.format === 'flashcard') answerHaptic(correct);
       try {
-        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect);
+        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect, {
+          mode: current.format,
+          direction: current.mode,
+          durationMs: Date.now() - shownAtRef.current,
+        });
       } catch (err) {
         gradeGuardRef.current.release(current.drawId);
         throw err;
       }
+      if (focusRunRef.current) {
+        setFocusRun(recordFocusAnswer(focusRunRef.current, current.card.id, correct));
+      }
       const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
       setPool(cards);
       drawNext(cards, activeDeck);
+      const before = todayLoadedRef.current ? todayRef.current : null;
+      try {
+        const after = await loadToday();
+        // Same day only: an answer just after midnight starts a new count.
+        if (
+          before &&
+          after.day === before.day &&
+          justReachedGoal(before.answered, after.answered, dailyGoal)
+        ) {
+          const streak = computeStreak(await getStudyDays(db), after.day);
+          setGoalSummary({ today: after, goal: dailyGoal, streak });
+        }
+        if (before && before.answered === 0 && after.answered > 0) {
+          // First answer today: the reminders now mention the streak.
+          void refreshStudyReminder(db);
+        }
+        const stats = await getMilestoneStats(db, after.day, after.answered, dailyGoal);
+        const fresh = await claimNewMilestones(db, stats);
+        if (fresh.length > 0) setNewBadges(fresh);
+      } catch {
+        // Progress display only; the answer itself is saved.
+      }
     },
-    [activeDeck, current, db, archiveAfterCorrect, drawNext]
+    [activeDeck, current, db, archiveAfterCorrect, drawNext, setFocusRun, loadToday, dailyGoal]
   );
 
   const answerChoice = useCallback((option: string) => {
     if (!current || current.format !== 'choice' || revealed) return;
+    answerHaptic(
+      option.trim().toLocaleLowerCase() === current.answer.trim().toLocaleLowerCase()
+    );
     setPickedOption(option);
     setRevealed(true);
   }, [current, revealed]);
@@ -296,6 +410,7 @@ export function useStudySession() {
   const submitTyped = useCallback(
     (text: string) => {
       if (!current || current.format !== 'typed' || revealed) return;
+      answerHaptic(compareAnswer(text, current.answer).exact);
       setTypedAnswer(text);
       setRevealed(true);
     },
@@ -331,5 +446,15 @@ export function useStudySession() {
     typedAnswer,
     typedComparison,
     refresh: sync,
+    /** The running hard-words review (or other focused run), if any. */
+    focusRun,
+    endFocus,
+    /** Today's answers (all pairs) and the daily goal. */
+    today,
+    dailyGoal,
+    goalSummary,
+    dismissGoalSummary,
+    newBadges,
+    dismissBadges,
   };
 }

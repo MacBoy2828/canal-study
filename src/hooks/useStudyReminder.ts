@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as settingsDb from '@/src/db/settings';
+import { currentStreak } from '@/src/reminders/refreshStudyReminder';
 import {
   areStudyRemindersAvailable,
   formatReminderTime,
@@ -24,6 +25,7 @@ export function useStudyReminder() {
     setMinute(settings.reminderMinute);
     if (available) {
       await syncStudyReminder({
+        streak: await currentStreak(db).catch(() => null),
         enabled: settings.reminderEnabled,
         hour: settings.reminderHour,
         minute: settings.reminderMinute,
@@ -46,6 +48,7 @@ export function useStudyReminder() {
       try {
         if (nextEnabled) {
           const scheduled = await syncStudyReminder({
+            streak: await currentStreak(db).catch(() => null),
             enabled: true,
             hour,
             minute,
@@ -82,6 +85,7 @@ export function useStudyReminder() {
       try {
         if (enabled) {
           const scheduled = await syncStudyReminder({
+            streak: await currentStreak(db).catch(() => null),
             enabled: true,
             hour: nextHour,
             minute: nextMinute,

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
 import { DEFAULT_MODE_WEIGHTS } from '@/src/study/studyFormat';
 
 /**
@@ -68,8 +69,40 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
   );
   await migrateOrCreateCards(db);
   await ensureCardsColumns(db);
+  await ensureReviewsTable(db);
 
   await runDataSteps(db);
+}
+
+/**
+ * One row per answer, kept as study history (streaks, daily counts,
+ * charts). History starts when this table is created. Rows stay when a
+ * card or pair is deleted, so past study days keep counting.
+ */
+async function ensureReviewsTable(db: SQLiteDatabase): Promise<void> {
+  // milestones: badges already shown (each is shown once).
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      card_id TEXT NOT NULL,
+      deck_id TEXT NOT NULL,
+      reviewed_at INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      correct INTEGER NOT NULL,
+      mode TEXT NOT NULL,
+      direction TEXT NOT NULL,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      archived INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS reviews_day ON reviews (day);
+    CREATE INDEX IF NOT EXISTS reviews_deck_day ON reviews (deck_id, day);
+    CREATE INDEX IF NOT EXISTS reviews_card ON reviews (card_id);
+
+    CREATE TABLE IF NOT EXISTS milestones (
+      id TEXT PRIMARY KEY NOT NULL,
+      achieved_at INTEGER NOT NULL
+    );
+  `);
 }
 
 async function runDataSteps(db: SQLiteDatabase): Promise<void> {
@@ -131,6 +164,11 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
     ['mode_weight_choice', DEFAULT_MODE_WEIGHTS.choice],
     ['mode_weight_typed', DEFAULT_MODE_WEIGHTS.typed],
   ] as const;
+  if (!cols.includes('daily_goal')) {
+    await db.execAsync(
+      `ALTER TABLE settings ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT ${DEFAULT_DAILY_GOAL}`
+    );
+  }
   for (const [column, fallback] of modeColumns) {
     if (!cols.includes(column)) {
       await db.execAsync(

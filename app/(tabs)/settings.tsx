@@ -14,7 +14,6 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
@@ -42,6 +41,7 @@ import {
 import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
+import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '@/src/study/dailyGoal';
 import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
 import {
   clampModeWeight,
@@ -76,6 +76,8 @@ export default function SettingsScreen() {
     refresh: refreshDecks,
     modeWeights,
     setModeWeights,
+    dailyGoal,
+    setDailyGoal,
   } = useDecks();
   const shares = modeShares(modeWeights);
   const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
@@ -301,6 +303,12 @@ export default function SettingsScreen() {
     if (result.createdDecks.length > 0) {
       lines.push(`New language pairs: ${result.createdDecks.join(', ')}`);
     }
+    if (result.historyAdded > 0 || result.historySkipped > 0) {
+      lines.push(
+        `Study history: ${result.historyAdded} answers added` +
+          (result.historySkipped > 0 ? `, ${result.historySkipped} already there` : '')
+      );
+    }
     if (result.format === 'csv' && activeDeck) {
       lines.unshift(`Into ${deckLabel(activeDeck)}`);
     }
@@ -429,6 +437,43 @@ export default function SettingsScreen() {
             </PressableScale>
           </Surface>
 
+          <Surface delay={170}>
+            <Text style={styles.title}>Daily goal</Text>
+            <Text style={styles.copy}>
+              Cards to answer each day, over all pairs. The ring on the
+              Study screen fills up as you go.
+            </Text>
+            <View style={styles.modeRow}>
+              <View style={styles.modeText}>
+                <Text style={styles.modeLabel}>{dailyGoal} cards a day</Text>
+              </View>
+              <PressableScale
+                onPress={() =>
+                  setDailyGoal(dailyGoal - DAILY_GOAL_STEP).catch((err) =>
+                    toast.showError('Couldn’t save the daily goal.', err)
+                  )
+                }
+                disabled={dailyGoal <= DAILY_GOAL_MIN}
+                style={[styles.stepper, dailyGoal <= DAILY_GOAL_MIN && styles.buttonDisabled]}
+                accessibilityLabel="Lower daily goal"
+              >
+                <Text style={styles.stepperText}>−</Text>
+              </PressableScale>
+              <PressableScale
+                onPress={() =>
+                  setDailyGoal(dailyGoal + DAILY_GOAL_STEP).catch((err) =>
+                    toast.showError('Couldn’t save the daily goal.', err)
+                  )
+                }
+                disabled={dailyGoal >= DAILY_GOAL_MAX}
+                style={[styles.stepper, dailyGoal >= DAILY_GOAL_MAX && styles.buttonDisabled]}
+                accessibilityLabel="Raise daily goal"
+              >
+                <Text style={styles.stepperText}>+</Text>
+              </PressableScale>
+            </View>
+          </Surface>
+
           <Surface delay={180}>
             <Text style={styles.title}>Study modes</Text>
             <Text style={styles.copy}>
@@ -469,25 +514,13 @@ export default function SettingsScreen() {
               );
             })}
           </Surface>
-          <Surface delay={190}>
-            <Text style={styles.title}>Statistics</Text>
-            <Text style={styles.copy}>
-              Cards per pair, how many are archived, how often you answer
-              correctly, and the cards you find hardest.
-            </Text>
-            <PressableScale
-              onPress={() => router.push('/stats')}
-              style={styles.secondaryButton}
-            >
-              <Text style={styles.secondaryButtonText}>View statistics</Text>
-            </PressableScale>
-          </Surface>
           {Platform.OS !== 'web' ? (
             <Surface delay={200}>
               <Text style={styles.title}>Backup & import</Text>
               <Text style={styles.copy}>
                 JSON is a full backup: every card, including archived ones
-                and their counters. CSV holds one pair as source,
+                and their counters, plus your study history (streaks and
+                charts). CSV holds one pair as source,
                 translation, example. Importing skips cards you already
                 have (same word and translation).
               </Text>

@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -7,10 +10,16 @@ import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
+import { GoalRing } from '@/src/components/GoalRing';
+import { BadgeBanner } from '@/src/components/BadgeBanner';
+import { GoalSummaryCard } from '@/src/components/GoalSummaryCard';
 import { GradeButtons } from '@/src/components/GradeButtons';
+import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
+import { getHardestCards } from '@/src/db/stats';
+import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { useStudySession } from '@/src/hooks/useStudySession';
 import { colors, fonts, motion, radius, spacing } from '@/src/theme';
 
@@ -35,7 +44,81 @@ export default function StudyScreen() {
     submitTyped,
     typedAnswer,
     typedComparison,
+    focusRun,
+    endFocus,
+    today,
+    dailyGoal,
+    goalSummary,
+    dismissGoalSummary,
+    newBadges,
+    dismissBadges,
   } = useStudySession();
+
+  // Words of this pair you most often get wrong, for a short review.
+  const db = useSQLiteContext();
+  const focus = useStudyFocus();
+  const [hardIds, setHardIds] = useState<string[]>([]);
+  const activeDeckId = activeDeck?.id ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      if (!activeDeckId) {
+        setHardIds([]);
+        return undefined;
+      }
+      getHardestCards(db, activeDeckId)
+        .then((cards) => alive && setHardIds(cards.map((card) => card.id)))
+        .catch(() => alive && setHardIds([]));
+      return () => {
+        alive = false;
+      };
+      // Reload after answers: today.answered changes with each one.
+    }, [db, activeDeckId, today.answered])
+  );
+  const reviewHardWords = () => {
+    if (activeDeckId && hardIds.length > 0) focus.start(activeDeckId, 'Hard words', hardIds);
+  };
+
+  // The goal summary first; a new badge waits until it is closed.
+  const summaryOverlay = goalSummary ? (
+    <GoalSummaryCard summary={goalSummary} onClose={dismissGoalSummary} />
+  ) : newBadges.length > 0 ? (
+    <BadgeBanner badges={newBadges} onDone={dismissBadges} />
+  ) : null;
+
+  const header = (subtitle: string) => (
+    <View style={styles.header}>
+      <View style={styles.headerText}>
+        <BrandHeader subtitle={subtitle} />
+      </View>
+      <GoalRing answered={today.answered} goal={dailyGoal} />
+    </View>
+  );
+
+  if (focusRun?.done) {
+    const { correct, answered, title } = focusRun;
+    return (
+      <ScreenBackground>
+        <BrandHeader subtitle={title} />
+        <View style={styles.center}>
+          <View style={styles.summary}>
+            <Text style={styles.summaryTitle}>
+              {answered === 0 ? 'Nothing left to review' : 'Review finished'}
+            </Text>
+            <Text style={styles.summaryText}>
+              {answered === 0
+                ? 'These cards are no longer in Study.'
+                : `${correct} of ${answered} right`}
+            </Text>
+            <PressableScale onPress={endFocus} style={styles.summaryButton}>
+              <Text style={styles.summaryButtonText}>Back to studying</Text>
+            </PressableScale>
+          </View>
+        </View>
+        {summaryOverlay}
+      </ScreenBackground>
+    );
+  }
 
   if (loading) {
     return (
@@ -44,6 +127,7 @@ export default function StudyScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={colors.orange} size="large" />
         </View>
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -57,6 +141,23 @@ export default function StudyScreen() {
           title="Choose your languages"
           message="Create a language pair in Settings (for example Spanish → English), then add cards and study."
         />
+        {summaryOverlay}
+      </ScreenBackground>
+    );
+  }
+
+  if (focusRun && !current) {
+    // Waiting for the review's pair to load.
+    return (
+      <ScreenBackground>
+        <BrandHeader subtitle={focusRun.title} />
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.orange} size="large" />
+          <PressableScale onPress={endFocus} style={styles.focusEnd}>
+            <Text style={styles.focusEndText}>End review</Text>
+          </PressableScale>
+        </View>
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -75,6 +176,7 @@ export default function StudyScreen() {
           title="No cards in this pair"
           message={`Add words for ${deckLabel(activeDeck)} from the Add tab, then come back to study.`}
         />
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -131,12 +233,24 @@ export default function StudyScreen() {
 
   return (
     <ScreenBackground>
-      <BrandHeader subtitle={subtitle} />
-      <DeckSwitcher
-        decks={decks}
-        activeDeckId={activeDeck.id}
-        onSelect={(id) => void select(id)}
-      />
+      {header(subtitle)}
+      {focusRun ? (
+        <View style={styles.focusBar}>
+          <Text style={styles.focusText} numberOfLines={1}>
+            {focusRun.title} · {Math.min(focusRun.answered + 1, focusRun.total)} of{' '}
+            {focusRun.total}
+          </Text>
+          <PressableScale onPress={endFocus} style={styles.focusEnd}>
+            <Text style={styles.focusEndText}>End</Text>
+          </PressableScale>
+        </View>
+      ) : (
+        <DeckSwitcher
+          decks={decks}
+          activeDeckId={activeDeck.id}
+          onSelect={(id) => void select(id)}
+        />
+      )}
       {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
       <KeyboardAwareScrollView
         style={styles.scroll}
@@ -165,16 +279,37 @@ export default function StudyScreen() {
           </SwipeDeck>
         </Animated.View>
         {actions}
-        <Text style={styles.poolHint}>
-          {deckLabel(activeDeck)} · {poolSize} card
-          {poolSize === 1 ? '' : 's'}
-        </Text>
+        <View style={styles.footer}>
+          <Text style={styles.poolHint}>
+            {deckLabel(activeDeck)} · {poolSize} card
+            {poolSize === 1 ? '' : 's'}
+          </Text>
+          {!focusRun && hardIds.length > 0 ? (
+            <PressableScale
+              onPress={reviewHardWords}
+              style={styles.hardButton}
+              accessibilityLabel={`Review your ${hardIds.length} hardest words`}
+            >
+              <Ionicons name="flash-outline" size={15} color={colors.orangeDeep} />
+              <Text style={styles.hardButtonText}>Review hard words ({hardIds.length})</Text>
+            </PressableScale>
+          ) : null}
+        </View>
       </KeyboardAwareScrollView>
+      {summaryOverlay}
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  headerText: {
+    flex: 1,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -191,6 +326,85 @@ const styles = StyleSheet.create({
   },
   deckBlock: {
     width: '100%',
+  },
+  focusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.orangeGlow,
+    borderRadius: radius.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  focusText: {
+    flex: 1,
+    fontFamily: fonts.bodySemi,
+    fontSize: 15,
+    color: colors.ink,
+  },
+  focusEnd: {
+    backgroundColor: colors.paper,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  focusEndText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 14,
+    color: colors.ink,
+  },
+  summary: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.paper,
+    borderRadius: radius.card,
+    padding: spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.paperEdge,
+  },
+  summaryTitle: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    color: colors.ink,
+  },
+  summaryText: {
+    fontFamily: fonts.body,
+    fontSize: 17,
+    color: colors.slate,
+  },
+  summaryButton: {
+    marginTop: spacing.md,
+    backgroundColor: colors.ink,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  summaryButtonText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 16,
+    color: colors.white,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  hardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.orangeGlow,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  hardButtonText: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 14,
+    color: colors.orangeDeep,
   },
   poolHint: {
     alignSelf: 'center',
