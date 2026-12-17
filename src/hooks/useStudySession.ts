@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as cardsDb from '@/src/db/cards';
-import { getDayTotals } from '@/src/db/progress';
+import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
@@ -15,11 +15,13 @@ import {
   startFocusRun,
   type FocusRun,
 } from '@/src/study/focusRun';
+import { justReachedGoal } from '@/src/study/dailyGoal';
 import { dayKey } from '@/src/study/days';
 import { GradeGuard } from '@/src/study/gradeGuard';
 import { emptyDay, type DayTotals } from '@/src/study/progress';
 import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
 import { selectNextCard } from '@/src/study/selectNextCard';
+import { computeStreak, type Streak } from '@/src/study/streak';
 import {
   pickStudyFormat,
   type ModeWeights,
@@ -132,18 +134,31 @@ function buildPrompt(
   };
 }
 
+/** Shown once when today's answers reach the daily goal. */
+export type GoalSummary = {
+  today: DayTotals;
+  goal: number;
+  streak: Streak;
+};
+
 export function useStudySession() {
   const db = useSQLiteContext();
   const { activeDeck, archiveAfterCorrect, select, decks, modeWeights, dailyGoal } = useDecks();
   /** Answers given today (all pairs), for the daily goal. */
   const [today, setToday] = useState<DayTotals>(() => emptyDay(dayKey(new Date())));
+  const todayRef = useRef(today);
+  const todayLoadedRef = useRef(false);
   const loadToday = useCallback(async () => {
     const day = dayKey(new Date());
     const rows = await getDayTotals(db, day);
     const totals = rows.find((row) => row.day === day) ?? emptyDay(day);
+    todayRef.current = totals;
+    todayLoadedRef.current = true;
     setToday(totals);
     return totals;
   }, [db]);
+  const [goalSummary, setGoalSummary] = useState<GoalSummary | null>(null);
+  const dismissGoalSummary = useCallback(() => setGoalSummary(null), []);
   const { focus, end: endFocus } = useStudyFocus();
   /** A short run over a fixed list of cards (e.g. hardest words), if any. */
   const focusRunRef = useRef<FocusRun | null>(null);
@@ -339,9 +354,23 @@ export function useStudySession() {
       const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
       setPool(cards);
       drawNext(cards, activeDeck);
-      await loadToday().catch(() => undefined);
+      const before = todayLoadedRef.current ? todayRef.current : null;
+      try {
+        const after = await loadToday();
+        // Same day only: an answer just after midnight starts a new count.
+        if (
+          before &&
+          after.day === before.day &&
+          justReachedGoal(before.answered, after.answered, dailyGoal)
+        ) {
+          const streak = computeStreak(await getStudyDays(db), after.day);
+          setGoalSummary({ today: after, goal: dailyGoal, streak });
+        }
+      } catch {
+        // Progress display only; the answer itself is saved.
+      }
     },
-    [activeDeck, current, db, archiveAfterCorrect, drawNext, setFocusRun, loadToday]
+    [activeDeck, current, db, archiveAfterCorrect, drawNext, setFocusRun, loadToday, dailyGoal]
   );
 
   const answerChoice = useCallback((option: string) => {
@@ -404,5 +433,7 @@ export function useStudySession() {
     /** Today's answers (all pairs) and the daily goal. */
     today,
     dailyGoal,
+    goalSummary,
+    dismissGoalSummary,
   };
 }

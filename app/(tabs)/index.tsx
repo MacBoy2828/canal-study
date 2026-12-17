@@ -8,6 +8,7 @@ import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
 import { GoalRing } from '@/src/components/GoalRing';
+import { GoalSummaryCard } from '@/src/components/GoalSummaryCard';
 import { GradeButtons } from '@/src/components/GradeButtons';
 import { PressableScale } from '@/src/components/PressableScale';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -41,7 +42,13 @@ export default function StudyScreen() {
     endFocus,
     today,
     dailyGoal,
+    goalSummary,
+    dismissGoalSummary,
   } = useStudySession();
+
+  const summaryOverlay = goalSummary ? (
+    <GoalSummaryCard summary={goalSummary} onClose={dismissGoalSummary} />
+  ) : null;
 
   const header = (subtitle: string) => (
     <View style={styles.header}>
@@ -72,6 +79,7 @@ export default function StudyScreen() {
             </PressableScale>
           </View>
         </View>
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -83,6 +91,7 @@ export default function StudyScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={colors.orange} size="large" />
         </View>
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -96,6 +105,7 @@ export default function StudyScreen() {
           title="Choose your languages"
           message="Create a language pair in Settings (for example Spanish → English), then add cards and study."
         />
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -111,6 +121,7 @@ export default function StudyScreen() {
             <Text style={styles.focusEndText}>End review</Text>
           </PressableScale>
         </View>
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -129,6 +140,7 @@ export default function StudyScreen() {
           title="No cards in this pair"
           message={`Add words for ${deckLabel(activeDeck)} from the Add tab, then come back to study.`}
         />
+        {summaryOverlay}
       </ScreenBackground>
     );
   }
@@ -236,6 +248,7 @@ export default function StudyScreen() {
           {poolSize === 1 ? '' : 's'}
         </Text>
       </KeyboardAwareScrollView>
+      {summaryOverlay}
     </ScreenBackground>
   );
 }
