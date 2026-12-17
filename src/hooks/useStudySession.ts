@@ -7,6 +7,7 @@ import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
 import { useDecks } from '@/src/hooks/useDecks';
 import { isRtlContent } from '@/src/i18n/rtl';
 import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
+import { GradeGuard } from '@/src/study/gradeGuard';
 import { selectNextCard } from '@/src/study/selectNextCard';
 import {
   pickStudyFormat,
@@ -134,6 +135,7 @@ export function useStudySession() {
   const [loading, setLoading] = useState(true);
   const recentCardIdsRef = useRef<string[]>([]);
   const drawCounterRef = useRef(0);
+  const gradeGuardRef = useRef(new GradeGuard());
 
   const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
     if (!deck || cards.length === 0) {
@@ -207,7 +209,14 @@ export function useStudySession() {
   const grade = useCallback(
     async (correct: boolean) => {
       if (!current || !activeDeck) return;
-      await cardsDb.gradeCard(db, current.card.id, correct, displayLimit);
+      // One grade per drawn card: ignore double taps and swipe + tap.
+      if (!gradeGuardRef.current.begin(current.drawId)) return;
+      try {
+        await cardsDb.gradeCard(db, current.card.id, correct, displayLimit);
+      } catch (err) {
+        gradeGuardRef.current.release(current.drawId);
+        throw err;
+      }
       const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
       setPool(cards);
       drawNext(cards, activeDeck);
