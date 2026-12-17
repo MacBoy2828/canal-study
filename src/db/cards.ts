@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { insertReview, type ReviewInput } from './reviews';
 import type { Flashcard, NewFlashcard } from './types';
 
 type CardRow = {
@@ -128,11 +129,17 @@ export async function deleteCard(db: SQLiteDatabase, id: string): Promise<void> 
   await db.runAsync(`DELETE FROM cards WHERE id = ?`, id);
 }
 
+/**
+ * Records one answer. With `review`, the answer is also saved to the study
+ * history, in the same transaction as the card's counters.
+ */
 export async function gradeCard(
   db: SQLiteDatabase,
   id: string,
   correct: boolean,
-  archiveAfterCorrect: number
+  archiveAfterCorrect: number,
+  review?: ReviewInput,
+  now: Date = new Date()
 ): Promise<Flashcard | null> {
   const existing = await getCardById(db, id);
   if (!existing) return null;
@@ -142,18 +149,33 @@ export async function gradeCard(
   // Archive only once the card has been answered correctly enough times;
   // cards you keep getting wrong stay in study.
   const status = timesCorrect >= archiveAfterCorrect ? 'archived' : existing.status;
-  const updatedAt = Date.now();
+  const updatedAt = now.getTime();
 
-  await db.runAsync(
-    `UPDATE cards
-     SET times_shown = ?, times_correct = ?, status = ?, updated_at = ?
-     WHERE id = ?`,
-    timesShown,
-    timesCorrect,
-    status,
-    updatedAt,
-    id
-  );
+  const write = async () => {
+    await db.runAsync(
+      `UPDATE cards
+       SET times_shown = ?, times_correct = ?, status = ?, updated_at = ?
+       WHERE id = ?`,
+      timesShown,
+      timesCorrect,
+      status,
+      updatedAt,
+      id
+    );
+    if (review) {
+      await insertReview(db, {
+        ...review,
+        cardId: id,
+        deckId: existing.deckId,
+        correct,
+        archived: existing.status === 'active' && status === 'archived',
+        at: now,
+      });
+    }
+  };
+
+  if (review) await db.withTransactionAsync(write);
+  else await write();
 
   return {
     ...existing,

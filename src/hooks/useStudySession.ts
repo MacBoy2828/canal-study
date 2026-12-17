@@ -137,6 +137,8 @@ export function useStudySession() {
   const recentCardIdsRef = useRef<string[]>([]);
   const drawCounterRef = useRef(0);
   const gradeGuardRef = useRef(new GradeGuard());
+  /** When the current card appeared, for "time studied". */
+  const shownAtRef = useRef(0);
   // Latest values for the async loader, without re-creating it each render.
   const activeDeckRef = useRef(activeDeck);
   activeDeckRef.current = activeDeck;
@@ -170,6 +172,7 @@ export function useStudySession() {
     ].slice(-8);
     const mode: StudyMode =
       Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
+    shownAtRef.current = Date.now();
     setCurrent(
       buildPrompt(
         ++drawCounterRef.current,
@@ -265,7 +268,11 @@ export function useStudySession() {
       // One grade per drawn card: ignore double taps and swipe + tap.
       if (!gradeGuardRef.current.begin(current.drawId)) return;
       try {
-        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect);
+        await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect, {
+          mode: current.format,
+          direction: current.mode,
+          durationMs: Date.now() - shownAtRef.current,
+        });
       } catch (err) {
         gradeGuardRef.current.release(current.drawId);
         throw err;
