@@ -6,6 +6,7 @@ import * as cardsDb from '@/src/db/cards';
 import { claimNewMilestones, getMilestoneStats } from '@/src/db/milestones';
 import { getDayTotals, getStudyDays } from '@/src/db/progress';
 import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
+import { answerHaptic } from '@/src/feedback/haptics';
 import { useDecks } from '@/src/hooks/useDecks';
 import { refreshStudyReminder } from '@/src/reminders/refreshStudyReminder';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
@@ -344,6 +345,7 @@ export function useStudySession() {
       if (!current || !activeDeck) return;
       // One grade per drawn card: ignore double taps and swipe + tap.
       if (!gradeGuardRef.current.begin(current.drawId)) return;
+      if (current.format === 'flashcard') answerHaptic(correct);
       try {
         await cardsDb.gradeCard(db, current.card.id, correct, archiveAfterCorrect, {
           mode: current.format,
@@ -388,6 +390,9 @@ export function useStudySession() {
 
   const answerChoice = useCallback((option: string) => {
     if (!current || current.format !== 'choice' || revealed) return;
+    answerHaptic(
+      option.trim().toLocaleLowerCase() === current.answer.trim().toLocaleLowerCase()
+    );
     setPickedOption(option);
     setRevealed(true);
   }, [current, revealed]);
@@ -405,6 +410,7 @@ export function useStudySession() {
   const submitTyped = useCallback(
     (text: string) => {
       if (!current || current.format !== 'typed' || revealed) return;
+      answerHaptic(compareAnswer(text, current.answer).exact);
       setTypedAnswer(text);
       setRevealed(true);
     },
