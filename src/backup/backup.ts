@@ -7,7 +7,7 @@ import {
   createCardId,
   reconcileArchiveStatuses,
 } from '@/src/db/cards';
-import { createDeck, listDecks } from '@/src/db/decks';
+import { createDeck, listDecks, setQuestionDirection } from '@/src/db/decks';
 import { getDeckStep, saveProgress } from '@/src/db/learning';
 import { getSettings } from '@/src/db/settings';
 import type { Deck } from '@/src/db/types';
@@ -176,6 +176,7 @@ export async function buildBackupJson(
     backupDecks.push({
       sourceLanguage: item.sourceLanguage,
       destinationLanguage: item.destinationLanguage,
+      questionDirection: item.questionDirection,
       cards: await readDeckCards(db, item.id),
       history: await readDeckHistory(db, item.id),
     });
@@ -390,6 +391,11 @@ export async function importText(
             sourceLanguage: item.sourceLanguage,
             destinationLanguage: item.destinationLanguage,
           });
+          // A new pair takes the backup's direction; existing pairs keep theirs.
+          if (item.questionDirection !== 'mix') {
+            await setQuestionDirection(txn, deck.id, item.questionDirection);
+            deck = { ...deck, questionDirection: item.questionDirection };
+          }
           byName.set(key, deck);
           result.createdDecks.push(`${deck.sourceLanguage} → ${deck.destinationLanguage}`);
         }

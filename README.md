@@ -13,7 +13,7 @@ Everything stays on your phone. No account. No cloud.
 - **Progress** — today's cards, accuracy and time; your streak (one missed day a week is covered by a freeze) and a calendar of study days; 30-day charts; badges; per-pair counts; your hardest words, with a button to review them now  
 - **Settings** — language pairs, archive rule, daily goal, study modes, backup & import (JSON includes your study history), daily reminder (mentions your streak), updates  
 
-Study mixes both directions (e.g. Spanish→English and English→Spanish). About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
+Study mixes both directions (e.g. Spanish→English and English→Spanish) by default. Tap the direction button on Study to ask only one side for that pair (for example *Dutch → Persian* or *Persian → Dutch*); it applies to flashcards, multiple choice, typed answers and the hard-words review, from the next card. About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
 
 ## Screenshots
 

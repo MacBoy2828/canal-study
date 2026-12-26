@@ -1,11 +1,18 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import {
+  DEFAULT_QUESTION_DIRECTION,
+  sanitizeQuestionDirection,
+  type QuestionDirection,
+} from '@/src/study/questionDirection';
+
 import type { Deck, NewDeck } from './types';
 
 type DeckRow = {
   id: string;
   source_language: string;
   destination_language: string;
+  question_direction?: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -15,6 +22,7 @@ function mapRow(row: DeckRow): Deck {
     id: row.id,
     sourceLanguage: row.source_language,
     destinationLanguage: row.destination_language,
+    questionDirection: sanitizeQuestionDirection(row.question_direction),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -55,6 +63,7 @@ export async function createDeck(
     id: createId(),
     sourceLanguage: input.sourceLanguage.trim(),
     destinationLanguage: input.destinationLanguage.trim(),
+    questionDirection: DEFAULT_QUESTION_DIRECTION,
     createdAt: now,
     updatedAt: now,
   };
@@ -86,6 +95,16 @@ export async function updateDeck(
     Date.now(),
     id
   );
+}
+
+export async function setQuestionDirection(
+  db: SQLiteDatabase,
+  id: string,
+  direction: QuestionDirection
+): Promise<QuestionDirection> {
+  const clean = sanitizeQuestionDirection(direction);
+  await db.runAsync(`UPDATE decks SET question_direction = ? WHERE id = ?`, clean, id);
+  return clean;
 }
 
 export async function deleteDeck(db: SQLiteDatabase, id: string): Promise<void> {

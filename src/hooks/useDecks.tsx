@@ -22,6 +22,7 @@ import {
 import type { Deck, NewDeck } from '@/src/db/types';
 import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
 import { DEFAULT_GROUP_PERCENT } from '@/src/study/learningQueue';
+import type { QuestionDirection } from '@/src/study/questionDirection';
 import { DEFAULT_MODE_WEIGHTS, type ModeWeights } from '@/src/study/studyFormat';
 
 type DecksContextValue = {
@@ -34,6 +35,8 @@ type DecksContextValue = {
   update: (id: string, input: NewDeck) => Promise<void>;
   remove: (id: string) => Promise<void>;
   select: (id: string) => Promise<void>;
+  /** Which side Study asks for a pair; applies from the next card. */
+  setQuestionDirection: (id: string, direction: QuestionDirection) => Promise<void>;
   setArchiveAfterCorrect: (value: number) => Promise<void>;
   /** How often each study format appears. */
   modeWeights: ModeWeights;
@@ -136,6 +139,16 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db, refresh]
   );
 
+  const setQuestionDirection = useCallback(
+    async (id: string, direction: QuestionDirection) => {
+      const clean = await decksDb.setQuestionDirection(db, id, direction);
+      // Update in place; a full refresh is not needed for this.
+      setDecks((list) => list.map((d) => (d.id === id ? { ...d, questionDirection: clean } : d)));
+      setActiveDeck((d) => (d && d.id === id ? { ...d, questionDirection: clean } : d));
+    },
+    [db]
+  );
+
   const setArchiveAfterCorrect = useCallback(
     async (value: number) => {
       const clamped = Math.max(1, Math.min(100, Math.round(value)));
@@ -178,6 +191,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       update,
       remove,
       select,
+      setQuestionDirection,
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
@@ -196,6 +210,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       update,
       remove,
       select,
+      setQuestionDirection,
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,

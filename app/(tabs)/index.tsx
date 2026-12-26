@@ -8,6 +8,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionSwitch } from '@/src/components/DirectionSwitch';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
 import { GoalRing } from '@/src/components/GoalRing';
@@ -19,6 +20,7 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
 import { getHardestCards } from '@/src/db/stats';
+import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { useStudySession } from '@/src/hooks/useStudySession';
 import { colors, fonts, motion, radius, spacing } from '@/src/theme';
@@ -54,6 +56,8 @@ export default function StudyScreen() {
     newBadges,
     dismissBadges,
   } = useStudySession();
+
+  const { setQuestionDirection } = useDecks();
 
   // Words of this pair you most often get wrong, for a short review.
   const db = useSQLiteContext();
@@ -252,6 +256,10 @@ export default function StudyScreen() {
           onSelect={(id) => void select(id)}
         />
       )}
+      <DirectionSwitch
+        deck={activeDeck}
+        onChange={(direction) => void setQuestionDirection(activeDeck.id, direction)}
+      />
       {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
       <KeyboardAwareScrollView
         style={styles.scroll}

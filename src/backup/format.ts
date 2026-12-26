@@ -11,6 +11,8 @@
  * - CSV: one pair's words as `source,translation,example` rows.
  */
 
+import { sanitizeQuestionDirection, type QuestionDirection } from '@/src/study/questionDirection';
+
 export const BACKUP_APP_ID = 'canal-study';
 export const BACKUP_FORMAT_VERSION = 1;
 
@@ -58,6 +60,8 @@ export type BackupCard = {
 export type BackupDeck = {
   sourceLanguage: string;
   destinationLanguage: string;
+  /** Which side Study asks; absent in older backups (= mix). */
+  questionDirection?: QuestionDirection;
   cards: BackupCard[];
   history?: BackupReview[];
 };
@@ -156,6 +160,7 @@ export type ParsedBackup = {
   decks: {
     sourceLanguage: string;
     destinationLanguage: string;
+    questionDirection: QuestionDirection;
     cards: ImportCard[];
     history: BackupReview[];
   }[];
@@ -284,7 +289,13 @@ export function parseBackup(text: string): ParsedBackup {
         ...(parseLearning(card.learning) ? { learning: parseLearning(card.learning) } : {}),
       });
     }
-    decks.push({ sourceLanguage, destinationLanguage, cards, history: history.history });
+    decks.push({
+      sourceLanguage,
+      destinationLanguage,
+      questionDirection: sanitizeQuestionDirection(deck.questionDirection),
+      cards,
+      history: history.history,
+    });
   }
   const other = parseHistory((data as { otherHistory?: unknown }).otherHistory);
   invalidHistory += other.invalid;

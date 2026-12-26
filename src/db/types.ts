@@ -1,3 +1,4 @@
+import type { QuestionDirection } from '@/src/study/questionDirection';
 import type { ModeWeights } from '@/src/study/studyFormat';
 
 export type CardStatus = 'active' | 'archived';
@@ -6,6 +7,8 @@ export type Deck = {
   id: string;
   sourceLanguage: string;
   destinationLanguage: string;
+  /** Which side Study asks for this pair. */
+  questionDirection: QuestionDirection;
   createdAt: number;
   updatedAt: number;
 };

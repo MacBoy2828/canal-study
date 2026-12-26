@@ -134,6 +134,10 @@ async function ensureLearningState(db: SQLiteDatabase): Promise<void> {
   if (!cols.includes('last_card_id')) {
     await db.execAsync(`ALTER TABLE decks ADD COLUMN last_card_id TEXT`);
   }
+  // Which side Study asks: 'mix', 'source-to-dest' or 'dest-to-source'.
+  if (!cols.includes('question_direction')) {
+    await db.execAsync(`ALTER TABLE decks ADD COLUMN question_direction TEXT NOT NULL DEFAULT 'mix'`);
+  }
 }
 
 async function runDataSteps(db: SQLiteDatabase): Promise<void> {
