@@ -3,10 +3,8 @@
   "main": "expo-router/entry",
   "version": "2.1.0",
   "dependencies": {
-    "@expo-google-fonts/bricolage-grotesque": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo-google-fonts/literata": "^0.4.3",
-    "@expo-google-fonts/outfit": "^0.4.3",
     "@expo-google-fonts/vazirmatn": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-community/datetimepicker": "9.1.0",
