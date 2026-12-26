@@ -69,7 +69,7 @@ export default function AddScreen() {
       <ScreenBackground>
         <BrandHeader subtitle="Add a card" />
         <EmptyState
-          image={require('../../assets/images/add-card.png')}
+          image={require('../../assets/images/add-screen-canal.png')}
           title="No language pair yet"
           message="Go to Settings and create a source → destination pair before adding cards."
         />
