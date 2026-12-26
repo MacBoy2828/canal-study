@@ -99,7 +99,7 @@ export default function AddScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Image
-          source={require('../../assets/images/add-card.png')}
+          source={require('../../assets/images/add-screen-canal.png')}
           style={styles.illustration}
           resizeMode="cover"
         />
