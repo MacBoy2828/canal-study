@@ -86,7 +86,7 @@ async function ensureAndroidChannel(): Promise<void> {
     description: 'Daily reminders to keep studying',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#E85A3A',
+    lightColor: '#0F6B66',
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     bypassDnd: false,
   });

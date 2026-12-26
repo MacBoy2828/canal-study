@@ -1,5 +1,7 @@
-export { colors } from './colors';
-export { fonts } from './typography';
+export { darkColors, lightColors, type Palette } from './colors';
+export { fonts, rtlFontFor } from './typography';
+export { ThemeProvider, themedStyles, useTheme } from './ThemeProvider';
+export { THEME_MODES, type ThemeMode } from './mode';
 
 export const spacing = {
   xs: 4,
@@ -14,27 +16,27 @@ export const radius = {
   sm: 12,
   md: 18,
   lg: 24,
-  card: 28,
+  card: 32,
   sheet: 28,
 } as const;
 
 export const shadows = {
   soft: {
-    shadowColor: '#1C1814',
-    shadowOpacity: 0.07,
+    shadowColor: '#0F1A19',
+    shadowOpacity: 0.05,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   lift: {
-    shadowColor: '#1C1814',
+    shadowColor: '#0F1A19',
     shadowOpacity: 0.1,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 10 },
     elevation: 6,
   },
   float: {
-    shadowColor: '#1C1814',
+    shadowColor: '#0F1A19',
     shadowOpacity: 0.14,
     shadowRadius: 30,
     shadowOffset: { width: 0, height: 14 },

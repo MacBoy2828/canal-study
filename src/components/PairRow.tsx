@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { deckLabel } from '@/src/db/decks';
 import type { Deck, NewDeck } from '@/src/db/types';
 import { directionalTextStyle } from '@/src/i18n/rtl';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   deck: Deck;
@@ -20,6 +20,7 @@ type Props = {
 
 /** One language pair in Settings: switch to it, rename it or delete it. */
 export function PairRow({ deck, active, onSelect, onDelete, onRename }: Props) {
+  const styles = useStyles();
   const [editing, setEditing] = useState(false);
   const [source, setSource] = useState(deck.sourceLanguage);
   const [destination, setDestination] = useState(deck.destinationLanguage);
@@ -103,26 +104,26 @@ export function PairRow({ deck, active, onSelect, onDelete, onRename }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   row: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.soft,
   },
   rowActive: {
-    borderColor: colors.orange,
-    backgroundColor: colors.white,
+    borderColor: colors.accent,
+    backgroundColor: colors.field,
   },
   rowEditing: {
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: spacing.xs,
-    borderColor: colors.orange,
+    borderColor: colors.accent,
   },
   main: {
     flex: 1,
@@ -131,12 +132,12 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.bodySemi,
     fontSize: 17,
-    color: colors.ink,
+    color: colors.text,
   },
   meta: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.tabInactive,
+    color: colors.faint,
   },
   action: {
     paddingHorizontal: spacing.sm,
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   },
   renameText: {
     fontFamily: fonts.bodySemi,
-    color: colors.slate,
+    color: colors.muted,
     fontSize: 14,
   },
   deleteText: {
@@ -155,19 +156,19 @@ const styles = StyleSheet.create({
   editLabel: {
     fontFamily: fonts.bodySemi,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.xs,
   },
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.field,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     fontFamily: fonts.body,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.text,
   },
   error: {
     fontFamily: fonts.bodyMedium,
@@ -188,20 +189,20 @@ const styles = StyleSheet.create({
   secondaryText: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.slate,
+    color: colors.muted,
   },
   primary: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
   },
   primaryText: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.white,
+    color: colors.onAccent,
   },
   disabled: {
     opacity: 0.6,
   },
-});
+}));

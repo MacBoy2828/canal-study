@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PressableScale } from '@/src/components/PressableScale';
@@ -11,7 +11,7 @@ import {
   QUESTION_DIRECTIONS,
   type QuestionDirection,
 } from '@/src/study/questionDirection';
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 type Props = {
   deck: Deck;
@@ -23,6 +23,8 @@ type Props = {
  * "Persian → Dutch" or "Mix"); tapping it opens the three choices.
  */
 export function DirectionSwitch({ deck, onChange }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const current = deck.questionDirection;
 
@@ -38,11 +40,11 @@ export function DirectionSwitch({ deck, onChange }: Props) {
         style={styles.pill}
         accessibilityLabel={`Question direction: ${directionLabel(deck, current)}. Tap to change.`}
       >
-        <Ionicons name="swap-horizontal" size={15} color={colors.inkSoft} />
+        <Ionicons name="swap-horizontal" size={15} color={colors.textSoft} />
         <Text style={styles.pillText} numberOfLines={1}>
           {directionLabel(deck, current)}
         </Text>
-        <Ionicons name="chevron-down" size={13} color={colors.slate} />
+        <Ionicons name="chevron-down" size={13} color={colors.muted} />
       </PressableScale>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close">
@@ -69,7 +71,7 @@ export function DirectionSwitch({ deck, onChange }: Props) {
                       </Text>
                     </View>
                     {selected ? (
-                      <Ionicons name="checkmark" size={20} color={colors.paper} />
+                      <Ionicons name="checkmark" size={20} color={colors.onAccent} />
                     ) : null}
                   </PressableScale>
                 );
@@ -82,7 +84,7 @@ export function DirectionSwitch({ deck, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   pill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -95,14 +97,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.glass,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     marginBottom: spacing.sm,
   },
   pillText: {
     flexShrink: 1,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
-    color: colors.inkSoft,
+    color: colors.textSoft,
   },
   backdrop: {
     flex: 1,
@@ -111,7 +113,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   sheet: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sheet,
     padding: spacing.lg,
     ...shadows.float,
@@ -119,12 +121,12 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 22,
-    color: colors.ink,
+    color: colors.text,
   },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: 2,
     marginBottom: spacing.md,
   },
@@ -134,14 +136,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
     marginTop: spacing.sm,
   },
   optionSelected: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   optionText: {
     flex: 1,
@@ -149,18 +151,18 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.text,
   },
   optionLabelSelected: {
-    color: colors.paper,
+    color: colors.onAccent,
   },
   optionHint: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: 2,
   },
   optionHintSelected: {
-    color: colors.mistDeep,
+    color: colors.onAccent, opacity: 0.85,
   },
-});
+}));

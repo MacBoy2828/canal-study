@@ -1,9 +1,10 @@
 import { Link, Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors, fonts } from '@/src/theme';
+import { fonts, themedStyles } from '@/src/theme';
 
 export default function NotFoundScreen() {
+  const styles = useStyles();
   return (
     <>
       <Stack.Screen options={{ title: 'Oops!' }} />
@@ -17,18 +18,18 @@ export default function NotFoundScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   container: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
-    backgroundColor: colors.mist,
+    backgroundColor: colors.bg,
   },
   title: {
     fontFamily: fonts.display,
     fontSize: 22,
-    color: colors.ink,
+    color: colors.text,
   },
   link: {
     marginTop: 15,
@@ -37,6 +38,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.orange,
+    color: colors.accent,
   },
-});
+}));

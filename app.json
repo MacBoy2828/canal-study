@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "canalstudy",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.canalstudy.app",
@@ -51,7 +51,10 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#F4EFE8"
+          "backgroundColor": "#F4F6F5",
+          "dark": {
+            "backgroundColor": "#0B1312"
+          }
         }
       ],
       "expo-sqlite",
@@ -65,7 +68,8 @@
           "defaultChannel": "study-reminders"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-system-ui"
     ],
     "extra": {
       "updates": {

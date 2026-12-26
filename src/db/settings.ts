@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { clampDailyGoal, DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
 import { sanitizeGroupPercent, type GroupPercent } from '@/src/study/learningQueue';
+import { sanitizeThemeMode, type ThemeMode } from '@/src/theme/mode';
 import { sanitizeModeWeights, type ModeWeights } from '@/src/study/studyFormat';
 
 import { DEFAULT_ARCHIVE_AFTER_CORRECT } from './schema';
@@ -123,6 +124,19 @@ export async function setLearningGroupPercent(
 ): Promise<GroupPercent> {
   const clean = sanitizeGroupPercent(percent);
   await db.runAsync(`UPDATE settings SET learning_group_percent = ? WHERE id = 1`, clean);
+  return clean;
+}
+
+export async function getThemeMode(db: SQLiteDatabase): Promise<ThemeMode> {
+  const row = await db.getFirstAsync<{ theme_mode: string | null }>(
+    `SELECT theme_mode FROM settings WHERE id = 1`
+  );
+  return sanitizeThemeMode(row?.theme_mode);
+}
+
+export async function setThemeMode(db: SQLiteDatabase, mode: ThemeMode): Promise<ThemeMode> {
+  const clean = sanitizeThemeMode(mode);
+  await db.runAsync(`UPDATE settings SET theme_mode = ? WHERE id = 1`, clean);
   return clean;
 }
 

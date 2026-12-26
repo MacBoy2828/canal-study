@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { MILESTONE_ICONS } from '@/src/components/BadgeBanner';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -38,7 +38,7 @@ import {
 } from '@/src/study/progress';
 import { MILESTONES } from '@/src/study/milestones';
 import { computeStreak, type Streak } from '@/src/study/streak';
-import { colors, fonts, radius, spacing } from '@/src/theme';
+import { fonts, radius, spacing, themedStyles, useTheme } from '@/src/theme';
 
 const CHART_DAYS = 30;
 /** Enough history for a full-width year calendar. */
@@ -56,6 +56,8 @@ type Loaded = {
 const pairName = (p: PairStats) => `${p.sourceLanguage} → ${p.destinationLanguage}`;
 
 export default function ProgressScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const db = useSQLiteContext();
   const { activeDeck, select } = useDecks();
   const focus = useStudyFocus();
@@ -141,7 +143,7 @@ export default function ProgressScreen() {
     return (
       <ScreenBackground>
         <BrandHeader subtitle="Progress" />
-        <ActivityIndicator color={colors.orange} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
       </ScreenBackground>
     );
   }
@@ -171,7 +173,7 @@ export default function ProgressScreen() {
               <Ionicons
                 name="flame"
                 size={28}
-                color={streak.studiedToday ? colors.white : colors.orange}
+                color={streak.studiedToday ? '#FFFFFF' : colors.warm}
               />
             </View>
             <View style={styles.streakText}>
@@ -193,7 +195,7 @@ export default function ProgressScreen() {
           </View>
           <View style={styles.divider} />
           <View style={styles.freezeRow}>
-            <Ionicons name="snow-outline" size={16} color={colors.slate} />
+            <Ionicons name="snow-outline" size={16} color={colors.muted} />
             <Text style={[styles.small, styles.freezeText]}>
               {streak.freezesLeftThisWeek > 0
                 ? 'Streak freeze ready: one missed day this week won’t break your streak.'
@@ -256,7 +258,7 @@ export default function ProgressScreen() {
                   <Ionicons
                     name={MILESTONE_ICONS[m.kind]}
                     size={20}
-                    color={earned ? colors.white : colors.tabInactive}
+                    color={earned ? colors.onAccent : colors.faint}
                   />
                 </View>
                 <Text style={styles.badgeTitle} numberOfLines={2}>
@@ -363,6 +365,7 @@ export default function ProgressScreen() {
 }
 
 function Tile({ value, label }: { value: number | string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.tile}>
       <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -374,6 +377,7 @@ function Tile({ value, label }: { value: number | string; label: string }) {
 }
 
 function Count({ value, label }: { value: number; label: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.count}>
       <Text style={styles.countValue}>{value}</Text>
@@ -382,7 +386,7 @@ function Count({ value, label }: { value: number; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   list: {
     gap: spacing.md,
     paddingBottom: spacing.xxl,
@@ -390,7 +394,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: fonts.display,
     fontSize: 20,
-    color: colors.ink,
+    color: colors.text,
   },
   tiles: {
     flexDirection: 'row',
@@ -399,7 +403,7 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    backgroundColor: colors.mistSoft,
+    backgroundColor: colors.bgSoft,
     borderRadius: radius.sm,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
@@ -408,12 +412,12 @@ const styles = StyleSheet.create({
   tileValue: {
     fontFamily: fonts.displayBold,
     fontSize: 24,
-    color: colors.ink,
+    color: colors.text,
   },
   tileLabel: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
   },
   streakRow: {
     flexDirection: 'row',
@@ -426,10 +430,11 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.orangeGlow,
+    backgroundColor: colors.warmSoft,
   },
+  // The streak keeps the warm Canal amber.
   flameLit: {
-    backgroundColor: colors.orange,
+    backgroundColor: colors.warm,
   },
   streakText: {
     flex: 1,
@@ -438,7 +443,7 @@ const styles = StyleSheet.create({
   streakNumber: {
     fontFamily: fonts.displayBold,
     fontSize: 26,
-    color: colors.ink,
+    color: colors.text,
   },
   best: {
     alignItems: 'center',
@@ -446,7 +451,7 @@ const styles = StyleSheet.create({
   bestNumber: {
     fontFamily: fonts.displayBold,
     fontSize: 20,
-    color: colors.ink,
+    color: colors.text,
   },
   freezeRow: {
     flexDirection: 'row',
@@ -459,7 +464,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: colors.paperEdge,
+    backgroundColor: colors.border,
     marginVertical: spacing.md,
   },
   chart: {
@@ -469,7 +474,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 22,
     letterSpacing: -0.2,
-    color: colors.ink,
+    color: colors.text,
     marginTop: spacing.sm,
   },
   badgeGrid: {
@@ -482,54 +487,54 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: 'center',
     gap: 4,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
   },
   badgeLocked: {
-    backgroundColor: colors.mistSoft,
+    backgroundColor: colors.bgSoft,
   },
   badgeIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeIconLocked: {
-    backgroundColor: colors.paperWarm,
+    backgroundColor: colors.cardSunk,
   },
   badgeTitle: {
     fontFamily: fonts.bodySemi,
     fontSize: 13,
-    color: colors.ink,
+    color: colors.text,
     textAlign: 'center',
   },
   badgeDate: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.slate,
+    color: colors.muted,
   },
   pairRow: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.xs,
   },
   pairRowSelected: {
-    borderColor: colors.orange,
+    borderColor: colors.accent,
     borderWidth: 2,
   },
   pairName: {
     fontFamily: fonts.bodySemi,
     fontSize: 17,
-    color: colors.ink,
+    color: colors.text,
   },
   pairCounts: {
     flexDirection: 'row',
@@ -541,24 +546,24 @@ const styles = StyleSheet.create({
   countValue: {
     fontFamily: fonts.bodySemi,
     fontSize: 18,
-    color: colors.ink,
+    color: colors.text,
   },
   countLabel: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.slate,
+    color: colors.muted,
   },
   small: {
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.slate,
+    color: colors.muted,
   },
   note: {
     fontFamily: fonts.body,
     fontSize: 15,
     lineHeight: 22,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.sm,
   },
   hardList: {
@@ -572,7 +577,7 @@ const styles = StyleSheet.create({
   },
   hardRowBorder: {
     borderTopWidth: 1,
-    borderTopColor: colors.paperEdge,
+    borderTopColor: colors.border,
   },
   hardText: {
     flex: 1,
@@ -582,13 +587,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardSemi,
     fontSize: 17,
     lineHeight: 24,
-    color: colors.ink,
+    color: colors.text,
   },
   hardDestination: {
     fontFamily: fonts.cardMedium,
     fontSize: 15,
     lineHeight: 21,
-    color: colors.slate,
+    color: colors.muted,
   },
   hardScore: {
     alignItems: 'flex-end',
@@ -601,11 +606,11 @@ const styles = StyleSheet.create({
   hardCounts: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
   },
   studyButton: {
     marginTop: spacing.sm,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     alignItems: 'center',
@@ -613,6 +618,6 @@ const styles = StyleSheet.create({
   studyButtonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.white,
+    color: colors.onAccent,
   },
-});
+}));

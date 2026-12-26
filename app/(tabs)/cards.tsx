@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { filterCards } from '@/src/cards/search';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { CardsArchiveSwitch } from '@/src/components/CardsArchiveSwitch';
 import { CardSearchBox, NoSearchMatches } from '@/src/components/CardSearch';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
@@ -28,12 +29,14 @@ import type { Flashcard } from '@/src/db/types';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
 import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 /** Space kept between the focused field and the top of the keyboard. */
 const KEYBOARD_GAP = 24;
 
 export default function CardsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { decks, activeDeck, select, archiveAfterCorrect } = useDecks();
   const { cards, loading, update, remove } = useActiveCards();
@@ -114,13 +117,14 @@ export default function CardsScreen() {
   return (
     <ScreenBackground>
       <BrandHeader subtitle={deckLabel(activeDeck)} />
+      <CardsArchiveSwitch current="cards" />
       <DeckSwitcher
         decks={decks}
         activeDeckId={activeDeck.id}
         onSelect={(id) => void select(id)}
       />
       {loading ? (
-        <ActivityIndicator color={colors.orange} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
       ) : cards.length === 0 ? (
         <EmptyState
           image={require('../../assets/images/empty-pool.png')}
@@ -230,7 +234,7 @@ export default function CardsScreen() {
                     directionalTextStyle(sourceText, activeDeck.sourceLanguage),
                   ]}
                   placeholder={activeDeck.sourceLanguage}
-                  placeholderTextColor={colors.tabInactive}
+                  placeholderTextColor={colors.faint}
                   autoCapitalize="sentences"
                   autoFocus
                 />
@@ -248,7 +252,7 @@ export default function CardsScreen() {
                     ),
                   ]}
                   placeholder={activeDeck.destinationLanguage}
-                  placeholderTextColor={colors.tabInactive}
+                  placeholderTextColor={colors.faint}
                   autoCapitalize="sentences"
                 />
                 <Text style={styles.modalLabel}>Example (optional)</Text>
@@ -271,7 +275,7 @@ export default function CardsScreen() {
                     ),
                   ]}
                   placeholder="A sentence using the word"
-                  placeholderTextColor={colors.tabInactive}
+                  placeholderTextColor={colors.faint}
                   multiline
                 />
                 <View style={styles.modalActions}>
@@ -298,21 +302,21 @@ export default function CardsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   list: {
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
   row: {
     width: '100%',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.soft,
   },
   main: {
@@ -323,26 +327,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardSemi,
     fontSize: 20,
     lineHeight: 28,
-    color: colors.ink,
+    color: colors.text,
   },
   destination: {
     fontFamily: fonts.cardMedium,
     fontSize: 16,
     lineHeight: 22,
-    color: colors.slate,
+    color: colors.muted,
   },
   example: {
     fontFamily: fonts.card,
     fontSize: 14,
     lineHeight: 20,
     fontStyle: 'italic',
-    color: colors.slate,
+    color: colors.muted,
     marginTop: 2,
   },
   meta: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.tabInactive,
+    color: colors.faint,
     marginTop: 4,
   },
   delete: {
@@ -376,42 +380,42 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     gap: spacing.sm,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sheet,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.float,
   },
   modalTitle: {
     fontFamily: fonts.displayBold,
     fontSize: 26,
     letterSpacing: -0.3,
-    color: colors.ink,
+    color: colors.text,
     marginBottom: spacing.xs,
   },
   modalLabel: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.xs,
   },
   hint: {
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.tabInactive,
+    color: colors.faint,
   },
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.field,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontFamily: fonts.body,
     fontSize: 17,
-    color: colors.ink,
+    color: colors.text,
   },
   exampleInput: {
     minHeight: 88,
@@ -430,12 +434,12 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     fontFamily: fonts.bodySemi,
-    color: colors.slate,
+    color: colors.muted,
     fontSize: 16,
   },
   primary: {
     flex: 1,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     alignItems: 'center',
     paddingVertical: spacing.md,
@@ -444,7 +448,7 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     fontFamily: fonts.bodySemi,
-    color: colors.white,
+    color: colors.onAccent,
     fontSize: 16,
   },
-});
+}));

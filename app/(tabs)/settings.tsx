@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Platform,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Linking, Platform, Switch, Text, TextInput, View } from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -43,7 +34,7 @@ import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '@/src/study/dailyGoal';
 import { GROUP_PERCENT_OPTIONS, MIN_GROUP_SIZE } from '@/src/study/learningQueue';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles, useTheme, THEME_MODES, type ThemeMode } from '@/src/theme';
 import {
   clampModeWeight,
   modeShares,
@@ -62,9 +53,17 @@ const MODE_LABELS: Record<StudyFormat, string> = {
   typed: 'Type the answer',
 };
 
+const THEME_LABELS: Record<ThemeMode, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+};
+
 const GITHUB_REPO_URL = 'https://github.com/MacBoy2828/canal-study';
 
 export default function SettingsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const {
     decks,
     activeDeck,
@@ -82,6 +81,7 @@ export default function SettingsScreen() {
     learningGroupPercent,
     setLearningGroupPercent,
   } = useDecks();
+  const theme = useTheme();
   const shares = modeShares(modeWeights);
   const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
   const changeModeWeight = (format: StudyFormat, delta: number) => {
@@ -394,7 +394,7 @@ export default function SettingsScreen() {
               value={sourceLanguage}
               onChangeText={setSourceLanguage}
               placeholder="e.g. Spanish"
-              placeholderTextColor={colors.tabInactive}
+              placeholderTextColor={colors.faint}
               style={styles.input}
               autoCapitalize="words"
             />
@@ -403,7 +403,7 @@ export default function SettingsScreen() {
               value={destinationLanguage}
               onChangeText={setDestinationLanguage}
               placeholder="e.g. English"
-              placeholderTextColor={colors.tabInactive}
+              placeholderTextColor={colors.faint}
               style={styles.input}
               autoCapitalize="words"
             />
@@ -474,6 +474,34 @@ export default function SettingsScreen() {
               >
                 <Text style={styles.stepperText}>+</Text>
               </PressableScale>
+            </View>
+          </Surface>
+
+          <Surface delay={172}>
+            <Text style={styles.title}>Appearance</Text>
+            <Text style={styles.copy}>
+              System follows your phone’s light or dark setting.
+            </Text>
+            <View style={styles.backupRow}>
+              {THEME_MODES.map((mode) => {
+                const selected = theme.mode === mode;
+                return (
+                  <PressableScale
+                    key={mode}
+                    onPress={() =>
+                      theme.setMode(mode).catch((err) =>
+                        toast.showError('Couldn’t save the appearance.', err)
+                      )
+                    }
+                    style={[selected ? styles.button : styles.secondaryButton, styles.backupHalf]}
+                    accessibilityLabel={`${THEME_LABELS[mode]} appearance${selected ? ', selected' : ''}`}
+                  >
+                    <Text style={selected ? styles.buttonText : styles.secondaryButtonText}>
+                      {THEME_LABELS[mode]}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
             </View>
           </Surface>
 
@@ -626,11 +654,11 @@ export default function SettingsScreen() {
                     reminder.busy
                   }
                   trackColor={{
-                    false: colors.mistDeep,
-                    true: colors.orangeSoft,
+                    false: colors.line,
+                    true: colors.accentSoft,
                   }}
                   thumbColor={
-                    reminder.enabled ? colors.orange : colors.white
+                    reminder.enabled ? colors.accent : '#F2F5F4'
                   }
                 />
               </View>
@@ -692,7 +720,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   list: {
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
@@ -705,40 +733,40 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBold,
     fontSize: 24,
     letterSpacing: -0.3,
-    color: colors.ink,
+    color: colors.text,
   },
   versionLine: {
     fontFamily: fonts.bodySemi,
     fontSize: 17,
-    color: colors.orange,
+    color: colors.accent,
   },
   copy: {
     fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 22,
-    color: colors.slate,
+    color: colors.muted,
     marginBottom: spacing.sm,
   },
   label: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.xs,
   },
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.field,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontFamily: fonts.body,
     fontSize: 17,
-    color: colors.ink,
+    color: colors.text,
   },
   button: {
     marginTop: spacing.sm,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
@@ -751,7 +779,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 17,
-    color: colors.white,
+    color: colors.onAccent,
   },
   modeRow: {
     flexDirection: 'row',
@@ -764,34 +792,34 @@ const styles = StyleSheet.create({
   modeLabel: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.ink,
+    color: colors.text,
   },
   modeShare: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
   },
   stepper: {
     width: 40,
     height: 40,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
-    backgroundColor: colors.mistSoft,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepperText: {
     fontFamily: fonts.bodySemi,
     fontSize: 20,
-    color: colors.ink,
+    color: colors.text,
   },
   modeWeight: {
     width: 24,
     textAlign: 'center',
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.text,
   },
   backupRow: {
     flexDirection: 'row',
@@ -803,14 +831,14 @@ const styles = StyleSheet.create({
   hintSmall: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.xs,
   },
   secondaryButton: {
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
-    backgroundColor: colors.mistSoft,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSoft,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
@@ -818,7 +846,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.ink,
+    color: colors.text,
   },
   reminderRow: {
     flexDirection: 'row',
@@ -830,26 +858,26 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.text,
   },
   sectionTitle: {
     fontFamily: fonts.display,
     fontSize: 22,
     letterSpacing: -0.2,
-    color: colors.ink,
+    color: colors.text,
     marginTop: spacing.sm,
   },
   emptyPairs: {
     fontFamily: fonts.body,
     fontSize: 15,
-    color: colors.slate,
+    color: colors.muted,
   },
   about: {
     marginTop: spacing.xl,
     fontFamily: fonts.body,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
     lineHeight: 20,
   },
-});
+}));

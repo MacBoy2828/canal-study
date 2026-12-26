@@ -1,7 +1,9 @@
 import {
-  BricolageGrotesque_600SemiBold,
-  BricolageGrotesque_700Bold,
-} from '@expo-google-fonts/bricolage-grotesque';
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 import {
   Literata_400Regular,
   Literata_500Medium,
@@ -9,25 +11,28 @@ import {
   Literata_700Bold,
 } from '@expo-google-fonts/literata';
 import {
-  Outfit_400Regular,
-  Outfit_500Medium,
-  Outfit_600SemiBold,
-} from '@expo-google-fonts/outfit';
+  Vazirmatn_400Regular,
+  Vazirmatn_500Medium,
+  Vazirmatn_600SemiBold,
+  Vazirmatn_700Bold,
+} from '@expo-google-fonts/vazirmatn';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { View } from 'react-native';
 import 'react-native-reanimated';
 
 import { DATABASE_NAME, initDatabase } from '@/src/db/schema';
 import { DecksProvider } from '@/src/hooks/useDecks';
 import { StudyFocusProvider } from '@/src/hooks/useStudyFocus';
 import { ReminderBootstrap } from '@/src/reminders/ReminderBootstrap';
-import { colors } from '@/src/theme';
+import { lightColors, ThemeProvider, useTheme } from '@/src/theme';
 import { UpdateProvider } from '@/src/updates/UpdateProvider';
 
 export { ErrorBoundary } from 'expo-router';
@@ -40,11 +45,14 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
-    BricolageGrotesque_600SemiBold,
-    BricolageGrotesque_700Bold,
-    Outfit_400Regular,
-    Outfit_500Medium,
-    Outfit_600SemiBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Vazirmatn_400Regular,
+    Vazirmatn_500Medium,
+    Vazirmatn_600SemiBold,
+    Vazirmatn_700Bold,
     Literata_400Regular,
     Literata_500Medium,
     Literata_600SemiBold,
@@ -66,27 +74,43 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.mist }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: lightColors.bg }}>
       <KeyboardProvider>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDatabase}>
-          <DecksProvider>
-            <StudyFocusProvider>
-              <ReminderBootstrap />
-              <UpdateProvider>
-                <StatusBar style="dark" />
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.mist },
-                  }}
-                >
-                  <Stack.Screen name="(tabs)" />
-                </Stack>
-              </UpdateProvider>
-            </StudyFocusProvider>
-          </DecksProvider>
+          <ThemeProvider>
+            <DecksProvider>
+              <StudyFocusProvider>
+                <ReminderBootstrap />
+                <UpdateProvider>
+                  <ThemedStack />
+                </UpdateProvider>
+              </StudyFocusProvider>
+            </DecksProvider>
+          </ThemeProvider>
         </SQLiteProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>
+  );
+}
+
+/** The screens, on the light or dark background, with a matching status bar. */
+function ThemedStack() {
+  const { colors, scheme } = useTheme();
+  useEffect(() => {
+    // The window behind the app (seen during transitions and the keyboard).
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => undefined);
+  }, [colors.bg]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+    </View>
   );
 }

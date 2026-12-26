@@ -1,5 +1,7 @@
 import type { TextStyle } from 'react-native';
 
+import { fonts } from '@/src/theme/typography';
+
 /** Unicode ranges for Arabic, Persian, Hebrew, and related scripts. */
 const RTL_SCRIPT =
   /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
@@ -67,7 +69,9 @@ export function directionalTextStyle(
   if (!rtl) {
     return align === 'center' ? { textAlign: 'center' } : { textAlign: 'left' };
   }
+  // Inter has no Persian letters: right-to-left fields use Vazirmatn.
   return {
+    fontFamily: fonts.rtl,
     writingDirection: 'rtl',
     textAlign: align === 'center' ? 'center' : 'right',
   };

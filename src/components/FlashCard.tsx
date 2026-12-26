@@ -1,12 +1,21 @@
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { PressableScale } from '@/src/components/PressableScale';
 import { TypedAnswerFace } from '@/src/components/TypedAnswer';
 import type { StudyPrompt } from '@/src/hooks/useStudySession';
 import type { AnswerComparison } from '@/src/study/compareAnswer';
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   prompt: StudyPrompt;
@@ -31,6 +40,7 @@ function ExampleLine({
   text: string;
   language?: string | null;
 }) {
+  const styles = useStyles();
   if (!text) return null;
   return (
     <DirectionalText
@@ -55,8 +65,36 @@ export function FlashCardFace({
   typedComparison = null,
   onSubmitTyped,
 }: Props) {
+  const styles = useStyles();
   const isChoice = prompt.format === 'choice' && !!prompt.options?.length;
   const isTyped = prompt.format === 'typed';
+  const { height } = useWindowDimensions();
+
+  // Flashcards turn over in 3D to show the answer (a plain switch when the
+  // phone asks for less motion). The card is remounted for every draw.
+  const reduceMotion = useReducedMotion();
+  const [showBack, setShowBack] = useState(revealed);
+  const flip = useSharedValue(0);
+  useEffect(() => {
+    if (revealed === showBack) return;
+    if (!revealed || reduceMotion || isChoice || isTyped) {
+      flip.value = 0;
+      setShowBack(revealed);
+      return;
+    }
+    const land = () => {
+      setShowBack(true);
+      flip.value = -90;
+      flip.value = withTiming(0, { duration: 170, easing: Easing.out(Easing.cubic) });
+    };
+    flip.value = withTiming(90, { duration: 150, easing: Easing.in(Easing.cubic) }, (done) => {
+      if (done) runOnJS(land)();
+    });
+  }, [revealed, showBack, reduceMotion, isChoice, isTyped, flip]);
+  const flipStyle = useAnimatedStyle(() => ({
+    transform: [{ perspective: 1200 }, { rotateY: `${flip.value}deg` }],
+  }));
+  const flashMinHeight = Math.max(300, Math.round(height * 0.52));
   const choiceResolved = isChoice && revealed && !!pickedOption;
   const pickedCorrect =
     choiceResolved && pickedOption
@@ -79,7 +117,13 @@ export function FlashCardFace({
             : 'Tap to reveal the answer'
       }
     >
-      <View style={[styles.card, (isChoice || isTyped) && styles.cardChoice]}>
+      <Animated.View
+        style={[
+          styles.card,
+          isChoice || isTyped ? styles.cardChoice : { minHeight: flashMinHeight },
+          flipStyle,
+        ]}
+      >
         <View style={styles.topRow}>
           <Text style={styles.mode}>
             {isChoice ? 'Choice · ' : isTyped ? 'Type · ' : ''}
@@ -178,13 +222,8 @@ export function FlashCardFace({
               <Text style={styles.hint}>Tap Continue for the next card</Text>
             ) : null}
           </Animated.View>
-        ) : !revealed ? (
-          <Animated.View
-            key="front"
-            entering={FadeIn.duration(motion.snappy)}
-            exiting={FadeOut.duration(100)}
-            style={styles.face}
-          >
+        ) : !showBack ? (
+          <View key="front" style={styles.face}>
             <DirectionalText
               style={styles.prompt}
               language={prompt.promptLabel}
@@ -193,13 +232,9 @@ export function FlashCardFace({
               {prompt.prompt}
             </DirectionalText>
             <Text style={styles.hint}>Tap to reveal</Text>
-          </Animated.View>
+          </View>
         ) : (
-          <Animated.View
-            key="back"
-            entering={FadeIn.duration(motion.snappy)}
-            style={styles.face}
-          >
+          <View key="back" style={styles.face}>
             <DirectionalText
               style={styles.promptSmall}
               language={prompt.promptLabel}
@@ -222,14 +257,14 @@ export function FlashCardFace({
             <Text style={styles.hint}>
               Swipe right if correct · left if wrong
             </Text>
-          </Animated.View>
+          </View>
         )}
-      </View>
+      </Animated.View>
     </PressableScale>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   pressable: {
     width: '100%',
     alignSelf: 'stretch',
@@ -237,15 +272,14 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     alignSelf: 'stretch',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.card,
-    minHeight: 280,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
-    ...shadows.lift,
+    borderColor: colors.border,
+    ...shadows.soft,
     justifyContent: 'center',
   },
   cardChoice: {
@@ -263,10 +297,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
   },
   progressChip: {
-    backgroundColor: colors.paperWarm,
+    backgroundColor: colors.accentGlow,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radius.sm,
@@ -274,7 +308,7 @@ const styles = StyleSheet.create({
   progress: {
     fontFamily: fonts.bodySemi,
     fontSize: 12,
-    color: colors.slate,
+    color: colors.accentText,
   },
   face: {
     width: '100%',
@@ -286,10 +320,10 @@ const styles = StyleSheet.create({
   prompt: {
     width: '100%',
     fontFamily: fonts.cardSemi,
-    fontSize: 36,
-    lineHeight: 46,
+    fontSize: 40,
+    lineHeight: 52,
     letterSpacing: 0.2,
-    color: colors.ink,
+    color: colors.text,
   },
   promptChoice: {
     width: '100%',
@@ -297,20 +331,20 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 36,
     letterSpacing: 0.1,
-    color: colors.ink,
+    color: colors.text,
   },
   promptSmall: {
     width: '100%',
     fontFamily: fonts.cardMedium,
     fontSize: 17,
     lineHeight: 24,
-    color: colors.slate,
+    color: colors.muted,
   },
   divider: {
     width: 36,
     height: 3,
     borderRadius: 2,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
   },
   answer: {
     width: '100%',
@@ -318,7 +352,7 @@ const styles = StyleSheet.create({
     fontSize: 34,
     lineHeight: 44,
     letterSpacing: 0.2,
-    color: colors.ink,
+    color: colors.text,
   },
   example: {
     width: '100%',
@@ -326,13 +360,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     fontStyle: 'italic',
-    color: colors.slate,
+    color: colors.muted,
     paddingHorizontal: spacing.sm,
   },
   hint: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   resultLabel: {
@@ -353,10 +387,10 @@ const styles = StyleSheet.create({
   },
   option: {
     width: '100%',
-    backgroundColor: colors.mistSoft,
+    backgroundColor: colors.bgSoft,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
@@ -374,7 +408,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardMedium,
     fontSize: 17,
     lineHeight: 24,
-    color: colors.ink,
+    color: colors.text,
   },
   optionTextCorrect: {
     color: colors.correct,
@@ -384,4 +418,4 @@ const styles = StyleSheet.create({
     color: colors.wrong,
     fontFamily: fonts.cardSemi,
   },
-});
+}));

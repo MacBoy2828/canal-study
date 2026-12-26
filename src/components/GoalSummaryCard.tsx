@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeOut, ZoomIn, useReducedMotion } from 'react-nativ
 
 import type { GoalSummary } from '@/src/hooks/useStudySession';
 import { formatDuration, percent } from '@/src/study/progress';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 import { PressableScale } from './PressableScale';
 
@@ -16,6 +16,8 @@ type Props = {
 
 /** "Daily goal reached" with today's numbers and the streak. */
 export function GoalSummaryCard({ summary, onClose }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const { today, goal, streak } = summary;
 
@@ -40,7 +42,7 @@ export function GoalSummaryCard({ summary, onClose }: Props) {
         accessibilityViewIsModal
       >
         <View style={styles.badge}>
-          <Ionicons name="checkmark" size={34} color={colors.white} />
+          <Ionicons name="checkmark" size={34} color={colors.onAccent} />
         </View>
         <Text style={styles.title}>Daily goal reached</Text>
         <Text style={styles.subtitle}>
@@ -68,6 +70,7 @@ export function GoalSummaryCard({ summary, onClose }: Props) {
 }
 
 function Stat({ value, label, warm }: { value: number | string; label: string; warm?: boolean }) {
+  const styles = useStyles();
   return (
     <View style={[styles.stat, warm && styles.statWarm]}>
       <Text style={styles.statValue}>{value}</Text>
@@ -76,7 +79,7 @@ function Stat({ value, label, warm }: { value: number | string; label: string; w
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   root: {
     ...StyleSheet.absoluteFill,
     zIndex: 30,
@@ -93,7 +96,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignItems: 'center',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sheet,
     padding: spacing.lg,
     gap: spacing.sm,
@@ -111,13 +114,13 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.displayBold,
     fontSize: 26,
-    color: colors.ink,
+    color: colors.text,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 16,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   grid: {
@@ -130,34 +133,34 @@ const styles = StyleSheet.create({
   stat: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: colors.mistSoft,
+    backgroundColor: colors.bgSoft,
     borderRadius: radius.sm,
     padding: spacing.md,
     alignItems: 'center',
   },
   statWarm: {
-    backgroundColor: colors.orangeGlow,
+    backgroundColor: colors.warmSoft,
   },
   statValue: {
     fontFamily: fonts.displayBold,
     fontSize: 24,
-    color: colors.ink,
+    color: colors.text,
   },
   statLabel: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   note: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
   },
   button: {
     alignSelf: 'stretch',
     marginTop: spacing.sm,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     alignItems: 'center',
@@ -165,6 +168,6 @@ const styles = StyleSheet.create({
   buttonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.white,
+    color: colors.onAccent,
   },
-});
+}));

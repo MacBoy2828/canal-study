@@ -1,4 +1,4 @@
-import { colors } from '@/src/theme';
+import { lightColors, type Palette } from '@/src/theme/colors';
 
 export type TextDirection = 'ltr' | 'rtl';
 
@@ -15,12 +15,29 @@ export type RichLine = {
   spans: RichSpan[];
 };
 
+/**
+ * Named colors follow the light/dark theme: they are stored as "@name"
+ * and turned into a color when shown (see resolveRichColor).
+ */
+const THEMED_COLORS: Record<string, keyof Palette> = {
+  orange: 'warm',
+  red: 'wrong',
+  green: 'correct',
+  slate: 'muted',
+  ink: 'text',
+};
+
+/** A span color for the current palette ("@name" or a hex value). */
+export function resolveRichColor(color: string, palette: Palette): string {
+  if (color.startsWith('@')) {
+    const key = THEMED_COLORS[color.slice(1)];
+    return key ? (palette[key] as string) : palette.text;
+  }
+  return color;
+}
+
 const NAMED_COLORS: Record<string, string> = {
-  orange: colors.orange,
-  red: colors.wrong,
-  green: colors.correct,
-  slate: colors.slate,
-  ink: colors.ink,
+  ...Object.fromEntries(Object.keys(THEMED_COLORS).map((name) => [name, `@${name}`])),
   teal: '#1F6F6A',
   blue: '#2F5D9F',
   purple: '#6B4C9A',
@@ -167,9 +184,9 @@ export function stripRichMarkup(input: string): string {
 }
 
 export const RICH_COLOR_PRESETS = [
-  { key: 'orange', label: 'Orange', value: colors.orange },
-  { key: 'red', label: 'Red', value: colors.wrong },
-  { key: 'green', label: 'Green', value: colors.correct },
+  { key: 'orange', label: 'Orange', value: lightColors.warm },
+  { key: 'red', label: 'Red', value: lightColors.wrong },
+  { key: 'green', label: 'Green', value: lightColors.correct },
   { key: 'blue', label: 'Blue', value: '#2F5D9F' },
   { key: 'purple', label: 'Purple', value: '#6B4C9A' },
 ] as const;

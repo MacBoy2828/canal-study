@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { PressableScale } from '@/src/components/PressableScale';
 import type { StudyPrompt } from '@/src/hooks/useStudySession';
 import { directionalTextStyle } from '@/src/i18n/rtl';
 import type { AnswerComparison, DiffKind } from '@/src/study/compareAnswer';
-import { colors, fonts, radius, spacing } from '@/src/theme';
+import { fonts, radius, spacing, themedStyles, useTheme, type Palette } from '@/src/theme';
 
 type Props = {
   prompt: StudyPrompt;
@@ -22,15 +22,20 @@ type Props = {
  */
 const RLM = '\u200F';
 
-const segmentStyle: Record<DiffKind, object | null> = {
-  match: null,
-  wrong: { color: colors.wrong },
-  missing: { color: colors.orangeDeep, backgroundColor: colors.orangeGlow },
-  extra: { color: colors.wrong, textDecorationLine: 'line-through' },
-};
+function segmentStyles(colors: Palette): Record<DiffKind, object | null> {
+  return {
+    match: null,
+    wrong: { color: colors.wrong },
+    missing: { color: colors.accentText, backgroundColor: colors.accentGlow },
+    extra: { color: colors.wrong, textDecorationLine: 'line-through' },
+  };
+}
 
 /** Typed-answer prompt: type, check, then see a letter-by-letter comparison. */
 export function TypedAnswerFace({ prompt, revealed, typedAnswer, comparison, onSubmit }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const segmentStyle = segmentStyles(colors);
   const [text, setText] = useState('');
 
   if (!revealed || !comparison) {
@@ -45,7 +50,7 @@ export function TypedAnswerFace({ prompt, revealed, typedAnswer, comparison, onS
           value={text}
           onChangeText={setText}
           placeholder={`Answer in ${prompt.answerLabel}`}
-          placeholderTextColor={colors.tabInactive}
+          placeholderTextColor={colors.faint}
           style={[styles.input, directionalTextStyle(text, prompt.answerLabel)]}
           // Keyboard autocorrect would silently fix the very typos we check.
           autoCorrect={false}
@@ -118,7 +123,7 @@ export function TypedAnswerFace({ prompt, revealed, typedAnswer, comparison, onS
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   face: {
     width: '100%',
     alignItems: 'center',
@@ -130,7 +135,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardSemi,
     fontSize: 32,
     lineHeight: 42,
-    color: colors.ink,
+    color: colors.text,
     textAlign: 'center',
   },
   promptSmall: {
@@ -138,26 +143,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardMedium,
     fontSize: 17,
     lineHeight: 24,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   hint: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   input: {
     width: '100%',
-    backgroundColor: colors.white,
+    backgroundColor: colors.field,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontFamily: fonts.body,
     fontSize: 20,
-    color: colors.ink,
+    color: colors.text,
     textAlign: 'left',
   },
   rtl: {
@@ -165,7 +170,7 @@ const styles = StyleSheet.create({
   },
   check: {
     alignSelf: 'stretch',
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: 14,
     alignItems: 'center',
@@ -173,7 +178,7 @@ const styles = StyleSheet.create({
   checkText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.white,
+    color: colors.onAccent,
   },
   result: {
     fontFamily: fonts.bodySemi,
@@ -196,7 +201,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
-    color: colors.slate,
+    color: colors.muted,
   },
   diff: {
     width: '100%',
@@ -205,7 +210,7 @@ const styles = StyleSheet.create({
     lineHeight: 38,
     // Letter spacing would pull joined Persian letters apart.
     letterSpacing: 0,
-    color: colors.ink,
+    color: colors.text,
     textAlign: 'center',
   },
   answer: {
@@ -235,8 +240,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     fontStyle: 'italic',
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
     paddingHorizontal: spacing.sm,
   },
-});
+}));

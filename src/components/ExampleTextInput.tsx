@@ -1,22 +1,12 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type TextStyle,
-} from 'react-native';
+import { Modal, Pressable, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 
 import {
   RICH_COLOR_PRESETS,
   applyFormatToSelection,
   type RichFormatKind,
 } from '@/src/text/parseRichText';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 const HOLD_MS = 900;
 
@@ -30,6 +20,7 @@ type Selection = { start: number; end: number };
 
 export const ExampleTextInput = forwardRef<TextInput, Props>(
   function ExampleTextInput({ value, onChangeText, style, ...rest }, ref) {
+    const styles = useStyles();
     const [selection, setSelection] = useState<Selection>({
       start: 0,
       end: 0,
@@ -158,6 +149,7 @@ function MenuButton({
   onPress: () => void;
   color?: string;
 }) {
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={styles.option}>
       {color ? (
@@ -168,7 +160,7 @@ function MenuButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -176,29 +168,29 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   sheet: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sheet,
     padding: spacing.lg,
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.float,
   },
   title: {
     fontFamily: fonts.displayBold,
     fontSize: 22,
-    color: colors.ink,
+    color: colors.text,
   },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     marginBottom: spacing.xs,
   },
   section: {
     fontFamily: fonts.bodySemi,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     marginTop: spacing.xs,
   },
   grid: {
@@ -213,14 +205,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.paperWarm,
+    backgroundColor: colors.cardSunk,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
   },
   optionText: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.inkSoft,
+    color: colors.textSoft,
   },
   swatch: {
     width: 12,
@@ -235,6 +227,6 @@ const styles = StyleSheet.create({
   cancelText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.slate,
+    color: colors.muted,
   },
-});
+}));

@@ -204,6 +204,10 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
       `ALTER TABLE settings ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT ${DEFAULT_DAILY_GOAL}`
     );
   }
+  // Light/dark: 'system' follows the phone.
+  if (!cols.includes('theme_mode')) {
+    await db.execAsync(`ALTER TABLE settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system'`);
+  }
   if (!cols.includes('learning_group_percent')) {
     await db.execAsync(
       `ALTER TABLE settings ADD COLUMN learning_group_percent INTEGER NOT NULL DEFAULT ${DEFAULT_GROUP_PERCENT}`
