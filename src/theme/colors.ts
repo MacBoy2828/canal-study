@@ -9,6 +9,8 @@
 export type Palette = {
   /** Screen background. */
   bg: string;
+  /** The background, fully transparent (start of fades into it). */
+  bgFade: string;
   bgSoft: string;
   /** Tracks, dividers and other quiet lines. */
   line: string;
@@ -51,6 +53,7 @@ export type Palette = {
 
 export const lightColors: Palette = {
   bg: '#F4F6F5',
+  bgFade: 'rgba(244, 246, 245, 0)',
   bgSoft: '#FAFBFA',
   line: '#D9E1DF',
   card: '#FFFFFF',
@@ -85,6 +88,7 @@ export const lightColors: Palette = {
 
 export const darkColors: Palette = {
   bg: '#0B1312',
+  bgFade: 'rgba(11, 19, 18, 0)',
   bgSoft: '#0F1918',
   line: '#26332F',
   card: '#141F1D',

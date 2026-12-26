@@ -7,6 +7,7 @@ import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { EmptyState } from '@/src/components/EmptyState';
 import { ExampleTextInput } from '@/src/components/ExampleTextInput';
 import { PressableScale } from '@/src/components/PressableScale';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
@@ -20,6 +21,7 @@ const KEYBOARD_GAP = 24;
 
 export default function AddScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const { decks, activeDeck, select } = useDecks();
   const { create } = useActiveCards();
@@ -91,7 +93,7 @@ export default function AddScreen() {
       */}
       <KeyboardAwareScrollView
         style={styles.flex}
-        contentContainerStyle={styles.form}
+        contentContainerStyle={[styles.form, { paddingBottom: tabSpace }]}
         bottomOffset={KEYBOARD_GAP}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

@@ -28,7 +28,8 @@ export function ScreenBackground({ children }: Props) {
           styles.content,
           {
             paddingTop: insets.top + spacing.sm,
-            paddingBottom: spacing.sm,
+            // Content reaches the bottom edge and scrolls behind the
+            // floating tab bar; scroll views add the bar's space themselves.
           },
         ]}
       >

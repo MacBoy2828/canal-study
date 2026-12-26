@@ -16,6 +16,7 @@ import { BadgeBanner } from '@/src/components/BadgeBanner';
 import { GoalSummaryCard } from '@/src/components/GoalSummaryCard';
 import { GradeButtons } from '@/src/components/GradeButtons';
 import { PressableScale } from '@/src/components/PressableScale';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
@@ -30,6 +31,7 @@ const TYPED_KEYBOARD_GAP = 90;
 
 export default function StudyScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const {
     current,
@@ -270,7 +272,7 @@ export default function StudyScreen() {
       {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
       <KeyboardAwareScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.stage}
+        contentContainerStyle={[styles.stage, { paddingBottom: tabSpace }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         bottomOffset={TYPED_KEYBOARD_GAP}

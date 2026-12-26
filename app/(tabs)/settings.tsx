@@ -19,6 +19,7 @@ import { deckKey } from '@/src/backup/format';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { PairRow } from '@/src/components/PairRow';
 import { PressableScale } from '@/src/components/PressableScale';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
 import { Toast, useToast } from '@/src/components/Toast';
@@ -63,6 +64,7 @@ const GITHUB_REPO_URL = 'https://github.com/MacBoy2828/canal-study';
 
 export default function SettingsScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const {
     decks,
@@ -347,7 +349,7 @@ export default function SettingsScreen() {
         the keyboard) and a plain scroll view: there are only a few pairs.
       */}
       <KeyboardAwareScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
         bottomOffset={KEYBOARD_GAP}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

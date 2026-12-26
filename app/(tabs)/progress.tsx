@@ -11,6 +11,7 @@ import { PressableScale } from '@/src/components/PressableScale';
 import { BarChart } from '@/src/components/progress/BarChart';
 import { LineChart } from '@/src/components/progress/LineChart';
 import { StudyCalendar } from '@/src/components/progress/StudyCalendar';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Surface } from '@/src/components/Surface';
 import { Toast, useToast } from '@/src/components/Toast';
@@ -57,6 +58,7 @@ const pairName = (p: PairStats) => `${p.sourceLanguage} → ${p.destinationLangu
 
 export default function ProgressScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const db = useSQLiteContext();
   const { activeDeck, select } = useDecks();
@@ -157,7 +159,7 @@ export default function ProgressScreen() {
   return (
     <ScreenBackground>
       <BrandHeader subtitle="Progress" />
-      <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]} showsVerticalScrollIndicator={false}>
         <Surface delay={20}>
           <Text style={styles.cardTitle}>Today</Text>
           <View style={styles.tiles}>

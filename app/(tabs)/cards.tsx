@@ -1,3 +1,4 @@
+import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +23,7 @@ import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { ExampleTextInput } from '@/src/components/ExampleTextInput';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
@@ -36,6 +38,7 @@ const KEYBOARD_GAP = 24;
 
 export default function CardsScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { decks, activeDeck, select, archiveAfterCorrect } = useDecks();
@@ -43,6 +46,11 @@ export default function CardsScreen() {
   const [query, setQuery] = useState('');
   const toast = useToast();
   const [editing, setEditing] = useState<Flashcard | null>(null);
+  // The editor is drawn over this screen: hide the floating tab bar meanwhile.
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ tabBarStyle: editing ? { display: 'none' } : undefined });
+  }, [editing, navigation]);
   const [sourceText, setSourceText] = useState('');
   const [destinationText, setDestinationText] = useState('');
   const [exampleText, setExampleText] = useState('');
@@ -141,7 +149,7 @@ export default function CardsScreen() {
               data={filtered}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
               renderItem={({ item, index }) => (
                 <Animated.View
                   entering={FadeInDown.duration(motion.normal)

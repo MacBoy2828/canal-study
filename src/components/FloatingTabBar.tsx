@@ -1,7 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { Tabs } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { fonts, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
@@ -17,15 +27,31 @@ export const TAB_ICONS: Record<string, { on: IconName; off: IconName; label: str
   settings: { on: 'settings', off: 'settings-outline', label: 'Settings' },
 };
 
+/** Height of the bar itself: 44dp items + 2 × 6dp padding + border. */
+export const TAB_BAR_HEIGHT = 58;
+/** Space between the bar and the system navigation bar / gesture area. */
+export const TAB_BAR_GAP = 12;
+
+/**
+ * Bottom padding a tab's scrolling content needs so its last item can
+ * scroll fully above the floating bar (bar + gap + safe area + a margin).
+ */
+export function useTabBarSpace(): number {
+  const insets = useSafeAreaInsets();
+  return insets.bottom + TAB_BAR_GAP + TAB_BAR_HEIGHT + 16;
+}
+
 /** Archive lives inside Cards: while it is open, Cards is the active tab. */
 const TAB_FOR_ROUTE: Record<string, string> = { archive: 'cards' };
 
 /**
- * A rounded bar floating above the bottom edge. Only the active tab shows
- * its label. Hidden while the keyboard is open, so it never sits on top
- * of it (edge-to-edge Android no longer resizes the window).
+ * A rounded bar floating above the system navigation bar (its real safe
+ * area inset plus a gap), drawn over the screens so content scrolls
+ * behind it and fades out under it. Only the active tab shows its label.
+ * Hidden while the keyboard is open (edge-to-edge Android no longer
+ * resizes the window) and when a screen sets tabBarStyle display: none.
  */
-export function FloatingTabBar({ state, navigation, insets }: TabBarProps) {
+export function FloatingTabBar({ state, navigation, descriptors, insets }: TabBarProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [keyboard, setKeyboard] = useState(false);
@@ -39,14 +65,27 @@ export function FloatingTabBar({ state, navigation, insets }: TabBarProps) {
     };
   }, []);
 
-  if (keyboard) return null;
+  const currentRoute = state.routes[state.index];
+  const barStyle = StyleSheet.flatten(
+    descriptors[currentRoute?.key ?? '']?.options.tabBarStyle as StyleProp<ViewStyle>
+  );
+  const hidden = barStyle?.display === 'none';
+  if (keyboard || hidden) return null;
 
-  const currentName = state.routes[state.index]?.name ?? '';
+  const currentName = currentRoute?.name ?? '';
+  const barBottom = insets.bottom + TAB_BAR_GAP;
   const activeTab = TAB_FOR_ROUTE[currentName] ?? currentName;
 
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.bar}>
+    <View style={styles.wrap} pointerEvents="box-none">
+      {/* Soft fade so content scrolling behind the bar does not end in a hard line. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[colors.bgFade, colors.bg]}
+        locations={[0, 0.55]}
+        style={[styles.fade, { height: barBottom + TAB_BAR_HEIGHT + 28 }]}
+      />
+      <View style={[styles.bar, { marginBottom: barBottom }]}>
         {state.routes
           .filter((route) => TAB_ICONS[route.name])
           .map((route) => {
@@ -99,11 +138,20 @@ export function FloatingTabBar({ state, navigation, insets }: TabBarProps) {
 
 const useStyles = themedStyles((colors) => ({
   wrap: {
-    backgroundColor: colors.bg,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: spacing.md,
-    paddingTop: 6,
+  },
+  fade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   bar: {
+    height: TAB_BAR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
