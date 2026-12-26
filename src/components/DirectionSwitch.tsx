@@ -8,6 +8,7 @@ import type { Deck } from '@/src/db/types';
 import {
   directionHint,
   directionLabel,
+  shortDirectionLabel,
   QUESTION_DIRECTIONS,
   type QuestionDirection,
 } from '@/src/study/questionDirection';
@@ -38,13 +39,14 @@ export function DirectionSwitch({ deck, onChange }: Props) {
       <PressableScale
         onPress={() => setOpen(true)}
         style={styles.pill}
+        hitSlop={6}
         accessibilityLabel={`Question direction: ${directionLabel(deck, current)}. Tap to change.`}
       >
-        <Ionicons name="swap-horizontal" size={15} color={colors.textSoft} />
+        <Ionicons name="swap-horizontal" size={15} color={colors.accentText} />
         <Text style={styles.pillText} numberOfLines={1}>
-          {directionLabel(deck, current)}
+          {shortDirectionLabel(deck, current)}
         </Text>
-        <Ionicons name="chevron-down" size={13} color={colors.muted} />
+        <Ionicons name="chevron-down" size={12} color={colors.muted} />
       </PressableScale>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close">
@@ -85,24 +87,21 @@ export function DirectionSwitch({ deck, onChange }: Props) {
 }
 
 const useStyles = themedStyles((colors) => ({
+  // Compact, one line: 38dp high, 48dp+ touch area with hitSlop.
   pill: {
-    alignSelf: 'flex-start',
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
-    maxWidth: '100%',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.md,
-    backgroundColor: colors.glass,
+    gap: 5,
+    height: 38,
+    paddingHorizontal: 12,
+    borderRadius: 19,
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: spacing.sm,
   },
   pillText: {
-    flexShrink: 1,
-    fontFamily: fonts.bodyMedium,
+    fontFamily: fonts.bodySemi,
     fontSize: 13,
     color: colors.textSoft,
   },

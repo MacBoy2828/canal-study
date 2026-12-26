@@ -6,6 +6,8 @@ import type { Deck, Flashcard } from '@/src/db/types';
 import { drawPrompt } from '@/src/study/buildPrompt';
 import {
   directionLabel,
+  languageCode,
+  shortDirectionLabel,
   pickStudyMode,
   sanitizeQuestionDirection,
   type QuestionDirection,
@@ -58,6 +60,14 @@ describe('question direction', () => {
     expect(directionLabel(deck('mix'), 'source-to-dest')).toBe('Dutch → Persian');
     expect(directionLabel(deck('mix'), 'dest-to-source')).toBe('Persian → Dutch');
     expect(directionLabel(deck('mix'), 'mix')).toBe('Mix');
+  });
+
+  test('the Study pill uses short labels that never wrap', () => {
+    expect(shortDirectionLabel(deck('mix'), 'source-to-dest')).toBe('NL → FA');
+    expect(shortDirectionLabel(deck('mix'), 'dest-to-source')).toBe('FA → NL');
+    expect(shortDirectionLabel(deck('mix'), 'mix')).toBe('Mix');
+    expect(languageCode('Klingon')).toBe('KLI');
+    expect(languageCode('فارسی')).toBe('FA');
   });
 
   test('unknown values mean Mix', () => {

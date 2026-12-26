@@ -34,6 +34,7 @@ describe('DirectionSwitch', () => {
   test('a one-way direction uses a short label on the pill', async () => {
     await render(<DirectionSwitch deck={{ ...deck, questionDirection: 'dest-to-source' }} onChange={jest.fn()} />);
     expect(screen.getByLabelText(/Question direction: Persian → Dutch/)).toBeTruthy();
+    expect(screen.getByText('FA → NL')).toBeTruthy();
   });
 });
 

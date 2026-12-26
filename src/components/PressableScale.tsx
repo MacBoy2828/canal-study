@@ -13,6 +13,8 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   accessibilityRole?: 'button' | 'link';
   accessibilityLabel?: string;
+  /** Extra touch area around a small button. */
+  hitSlop?: number;
 };
 
 export function PressableScale({
@@ -22,6 +24,7 @@ export function PressableScale({
   style,
   accessibilityRole = 'button',
   accessibilityLabel,
+  hitSlop,
 }: Props) {
   const scale = useSharedValue(1);
 
@@ -35,6 +38,7 @@ export function PressableScale({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
+      hitSlop={hitSlop}
       onPress={onPress}
       onPressIn={() => {
         scale.value = withSpring(0.96, { damping: 18, stiffness: 320 });

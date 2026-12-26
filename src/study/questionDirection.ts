@@ -39,6 +39,33 @@ export function directionLabel(
   return 'Mix';
 }
 
+/** Codes for common language names; others use their first 3 letters. */
+const LANGUAGE_CODES: Record<string, string> = {
+  dutch: 'NL', nederlands: 'NL', persian: 'FA', farsi: 'FA', 'فارسی': 'FA',
+  english: 'EN', german: 'DE', deutsch: 'DE', french: 'FR', spanish: 'ES',
+  italian: 'IT', portuguese: 'PT', arabic: 'AR', turkish: 'TR', russian: 'RU',
+  chinese: 'ZH', japanese: 'JA', korean: 'KO', polish: 'PL', swedish: 'SV',
+  danish: 'DA', norwegian: 'NO', finnish: 'FI', greek: 'EL', hebrew: 'HE',
+  hindi: 'HI', urdu: 'UR', ukrainian: 'UK', romanian: 'RO', czech: 'CS',
+};
+
+export function languageCode(name: string): string {
+  const key = name.trim().toLocaleLowerCase();
+  return LANGUAGE_CODES[key] ?? (Array.from(name.trim()).slice(0, 3).join('').toLocaleUpperCase() || '?');
+}
+
+/** A label short enough for the Study pill: "NL → FA", "FA → NL" or "Mix". */
+export function shortDirectionLabel(
+  deck: Pick<Deck, 'sourceLanguage' | 'destinationLanguage'>,
+  direction: QuestionDirection
+): string {
+  const from = languageCode(deck.sourceLanguage);
+  const to = languageCode(deck.destinationLanguage);
+  if (direction === 'source-to-dest') return `${from} → ${to}`;
+  if (direction === 'dest-to-source') return `${to} → ${from}`;
+  return 'Mix';
+}
+
 /** A longer description, for the picker. */
 export function directionHint(
   deck: Pick<Deck, 'sourceLanguage' | 'destinationLanguage'>,

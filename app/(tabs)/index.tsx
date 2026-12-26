@@ -241,27 +241,32 @@ export default function StudyScreen() {
   return (
     <ScreenBackground>
       {header(subtitle)}
-      {focusRun ? (
-        <View style={styles.focusBar}>
-          <Text style={styles.focusText} numberOfLines={1}>
-            {focusRun.title} · {Math.min(focusRun.answered + 1, focusRun.total)} of{' '}
-            {focusRun.total}
-          </Text>
-          <PressableScale onPress={endFocus} style={styles.focusEnd}>
-            <Text style={styles.focusEndText}>End</Text>
-          </PressableScale>
-        </View>
-      ) : (
-        <DeckSwitcher
-          decks={decks}
-          activeDeckId={activeDeck.id}
-          onSelect={(id) => void select(id)}
+      {/* Pair chips (they scroll) or the review bar, with the direction pill
+          always visible on the right. */}
+      <View style={styles.topRow}>
+        {focusRun ? (
+          <View style={[styles.focusBar, styles.topRowMain]}>
+            <Text style={styles.focusText} numberOfLines={1}>
+              {focusRun.title} · {Math.min(focusRun.answered + 1, focusRun.total)} of{' '}
+              {focusRun.total}
+            </Text>
+            <PressableScale onPress={endFocus} style={styles.focusEnd}>
+              <Text style={styles.focusEndText}>End</Text>
+            </PressableScale>
+          </View>
+        ) : (
+          <DeckSwitcher
+            decks={decks}
+            activeDeckId={activeDeck.id}
+            onSelect={(id) => void select(id)}
+            style={styles.topRowMain}
+          />
+        )}
+        <DirectionSwitch
+          deck={activeDeck}
+          onChange={(direction) => void setQuestionDirection(activeDeck.id, direction)}
         />
-      )}
-      <DirectionSwitch
-        deck={activeDeck}
-        onChange={(direction) => void setQuestionDirection(activeDeck.id, direction)}
-      />
+      </View>
       {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
       <KeyboardAwareScrollView
         style={styles.scroll}
@@ -346,6 +351,19 @@ const useStyles = themedStyles((colors) => ({
   },
   deckBlock: {
     width: '100%',
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  // Explicit values: the chip scroller sets flexGrow/flexShrink to 0.
+  topRowMain: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    marginBottom: 0,
   },
   focusBar: {
     flexDirection: 'row',
