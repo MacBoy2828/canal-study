@@ -138,7 +138,9 @@ const useStyles = themedStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    // Same height for every row, two lines or one.
+    minHeight: 64,
     marginTop: spacing.sm,
   },
   optionSelected: {
