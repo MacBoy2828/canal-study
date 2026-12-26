@@ -60,6 +60,7 @@
     "preset": "jest-expo",
     "testMatch": [
       "<rootDir>/__tests__/**/*-test.ts?(x)"
-    ]
+    ],
+    "globalSetup": "<rootDir>/__tests__/setup/timezone.js"
   }
 }
