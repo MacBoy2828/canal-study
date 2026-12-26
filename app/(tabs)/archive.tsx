@@ -10,6 +10,7 @@ import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
 import { EmptyState } from '@/src/components/EmptyState';
 import { PressableScale } from '@/src/components/PressableScale';
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { Toast, useToast } from '@/src/components/Toast';
 import { deckLabel } from '@/src/db/decks';
@@ -20,6 +21,7 @@ import { fonts, motion, radius, shadows, spacing, themedStyles, useTheme } from 
 
 export default function ArchiveScreen() {
   const styles = useStyles();
+  const tabSpace = useTabBarSpace();
   const { colors } = useTheme();
   const { decks, activeDeck, select } = useDecks();
   const { cards, loading, restore } = useArchivedCards();
@@ -71,7 +73,7 @@ export default function ArchiveScreen() {
               data={filtered}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, { paddingBottom: tabSpace }]}
               renderItem={({ item, index }) => (
                 <Animated.View
                   entering={FadeInDown.duration(motion.normal)

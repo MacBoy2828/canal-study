@@ -1,4 +1,4 @@
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/src/components/PressableScale';
 import { deckLabel } from '@/src/db/decks';
@@ -6,12 +6,14 @@ import type { Deck } from '@/src/db/types';
 import { fonts, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
+  /** Extra style for the scroll area (for example to share a row). */
+  style?: StyleProp<ViewStyle>;
   decks: Deck[];
   activeDeckId: string | null;
   onSelect: (id: string) => void;
 };
 
-export function DeckSwitcher({ decks, activeDeckId, onSelect }: Props) {
+export function DeckSwitcher({ decks, activeDeckId, onSelect, style }: Props) {
   const styles = useStyles();
   if (decks.length === 0) return null;
 
@@ -20,7 +22,7 @@ export function DeckSwitcher({ decks, activeDeckId, onSelect }: Props) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
-      style={styles.scroll}
+      style={[styles.scroll, style]}
     >
       {decks.map((deck) => {
         const active = deck.id === activeDeckId;

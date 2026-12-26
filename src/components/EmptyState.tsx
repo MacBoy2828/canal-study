@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
+import { useTabBarSpace } from '@/src/components/FloatingTabBar';
 import { fonts, motion, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
@@ -12,8 +13,10 @@ type Props = {
 
 export function EmptyState({ image, title, message }: Props) {
   const styles = useStyles();
+  // Keep the message centered in the space above the floating tab bar.
+  const tabSpace = useTabBarSpace();
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { paddingBottom: tabSpace }]}>
       <Animated.View
         entering={FadeIn.duration(motion.normal)}
         style={styles.imageWrap}

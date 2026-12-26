@@ -282,8 +282,10 @@ const useStyles = themedStyles((colors) => ({
     ...shadows.soft,
     justifyContent: 'center',
   },
+  // Multiple choice and typed answers: tighter, so all answers fit.
   cardChoice: {
     minHeight: 0,
+    paddingBottom: spacing.md,
   },
   topRow: {
     flexDirection: 'row',
@@ -391,7 +393,9 @@ const useStyles = themedStyles((colors) => ({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: 14,
+    paddingVertical: 12,
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     alignItems: 'center',
   },
