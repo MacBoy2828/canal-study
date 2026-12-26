@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 
-import { colors, fonts } from '@/src/theme';
+import { fonts, themedStyles, useTheme } from '@/src/theme';
 
 type Props = {
   values: number[];
@@ -15,6 +15,9 @@ type Props = {
 
 /** Simple bars, the last one (today) highlighted. */
 export function BarChart({ values, height = 120, startLabel, endLabel, accessibilityLabel }: Props) {
+  const styles = useStyles();
+  const chartStyles = useChartStyles();
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const max = Math.max(1, ...values);
   const gap = values.length > 20 ? 2 : 4;
@@ -23,18 +26,18 @@ export function BarChart({ values, height = 120, startLabel, endLabel, accessibi
   return (
     <View accessible accessibilityLabel={accessibilityLabel}>
       <View style={styles.topRow}>
-        <Text style={styles.axis}>{max}</Text>
+        <Text style={chartStyles.axis}>{max}</Text>
       </View>
       <View style={{ height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 ? (
           <Svg width={width} height={height}>
-            <Line x1={0} x2={width} y1={0.5} y2={0.5} stroke={colors.paperEdge} strokeWidth={1} />
+            <Line x1={0} x2={width} y1={0.5} y2={0.5} stroke={colors.border} strokeWidth={1} />
             <Line
               x1={0}
               x2={width}
               y1={height - 0.5}
               y2={height - 0.5}
-              stroke={colors.mistDeep}
+              stroke={colors.line}
               strokeWidth={1}
             />
             {values.map((value, index) => {
@@ -48,7 +51,7 @@ export function BarChart({ values, height = 120, startLabel, endLabel, accessibi
                   width={Math.max(1, barWidth)}
                   height={h}
                   rx={Math.min(3, barWidth / 2)}
-                  fill={isLast ? colors.orange : colors.orangeSoft}
+                  fill={isLast ? colors.accent : colors.accentSoft}
                 />
               );
             })}
@@ -56,22 +59,22 @@ export function BarChart({ values, height = 120, startLabel, endLabel, accessibi
         ) : null}
       </View>
       <View style={styles.bottomRow}>
-        <Text style={styles.axis}>{startLabel}</Text>
-        <Text style={styles.axis}>{endLabel}</Text>
+        <Text style={chartStyles.axis}>{startLabel}</Text>
+        <Text style={chartStyles.axis}>{endLabel}</Text>
       </View>
     </View>
   );
 }
 
-export const chartStyles = StyleSheet.create({
+export const useChartStyles = themedStyles((colors) => ({
   axis: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.slate,
+    color: colors.muted,
   },
-});
+}));
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(() => ({
   topRow: {
     marginBottom: 4,
   },
@@ -80,5 +83,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 6,
   },
-  axis: chartStyles.axis,
-});
+}));

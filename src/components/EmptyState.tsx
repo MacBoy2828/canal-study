@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   image: number;
@@ -11,6 +11,7 @@ type Props = {
 };
 
 export function EmptyState({ image, title, message }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.wrap}>
       <Animated.View
@@ -35,7 +36,7 @@ export function EmptyState({ image, title, message }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   wrap: {
     flex: 1,
     alignItems: 'center',
@@ -43,28 +44,34 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
   },
+  // The warm Canal illustration, kept as the warm touch of Still Water.
   imageWrap: {
-    ...shadows.lift,
-    borderRadius: radius.lg,
+    ...shadows.soft,
+    borderRadius: radius.card,
     overflow: 'hidden',
+    padding: 10,
+    backgroundColor: colors.warmWash,
+    borderWidth: 1,
+    borderColor: colors.warmSoft,
   },
   image: {
-    width: 240,
-    height: 240,
+    width: 220,
+    height: 220,
+    borderRadius: radius.lg,
   },
   title: {
     fontFamily: fonts.displayBold,
-    fontSize: 28,
-    letterSpacing: -0.6,
-    color: colors.ink,
+    fontSize: 24,
+    letterSpacing: -0.4,
+    color: colors.text,
     textAlign: 'center',
   },
   message: {
     fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 23,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
     maxWidth: 320,
   },
-});
+}));

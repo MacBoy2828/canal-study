@@ -1,15 +1,10 @@
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { filterCards } from '@/src/cards/search';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { CardsArchiveSwitch } from '@/src/components/CardsArchiveSwitch';
 import { CardSearchBox, NoSearchMatches } from '@/src/components/CardSearch';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
 import { DirectionalText } from '@/src/components/DirectionalText';
@@ -21,9 +16,11 @@ import { deckLabel } from '@/src/db/decks';
 import { useArchivedCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
 import { isRtlLanguage } from '@/src/i18n/rtl';
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 export default function ArchiveScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { decks, activeDeck, select } = useDecks();
   const { cards, loading, restore } = useArchivedCards();
   const [query, setQuery] = useState('');
@@ -46,13 +43,14 @@ export default function ArchiveScreen() {
   return (
     <ScreenBackground>
       <BrandHeader subtitle={deckLabel(activeDeck)} />
+      <CardsArchiveSwitch current="archive" />
       <DeckSwitcher
         decks={decks}
         activeDeckId={activeDeck.id}
         onSelect={(id) => void select(id)}
       />
       {loading ? (
-        <ActivityIndicator color={colors.orange} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
       ) : cards.length === 0 ? (
         <EmptyState
           image={require('../../assets/images/empty-archive.png')}
@@ -135,20 +133,20 @@ export default function ArchiveScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   list: {
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
   row: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.soft,
   },
   main: {
@@ -159,39 +157,39 @@ const styles = StyleSheet.create({
     fontFamily: fonts.cardSemi,
     fontSize: 20,
     lineHeight: 28,
-    color: colors.ink,
+    color: colors.text,
   },
   destination: {
     fontFamily: fonts.cardMedium,
     fontSize: 16,
     lineHeight: 22,
-    color: colors.slate,
+    color: colors.muted,
   },
   example: {
     fontFamily: fonts.card,
     fontSize: 14,
     lineHeight: 20,
     fontStyle: 'italic',
-    color: colors.slate,
+    color: colors.muted,
     marginTop: 2,
   },
   meta: {
     fontFamily: fonts.body,
     fontSize: 13,
-    color: colors.tabInactive,
+    color: colors.faint,
     marginTop: 4,
   },
   restore: {
-    backgroundColor: colors.mistSoft,
+    backgroundColor: colors.bgSoft,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
   },
   restoreText: {
     fontFamily: fonts.bodySemi,
-    color: colors.ink,
+    color: colors.text,
     fontSize: 14,
   },
-});
+}));

@@ -1,11 +1,5 @@
 import { useRef, useState } from 'react';
-import {
-  Image,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInput as TextInputType,
-} from 'react-native';
+import { Image, Text, TextInput, type TextInput as TextInputType } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -19,12 +13,14 @@ import { deckLabel } from '@/src/db/decks';
 import { useActiveCards } from '@/src/hooks/useCards';
 import { useDecks } from '@/src/hooks/useDecks';
 import { directionalTextStyle, isRtlLanguage } from '@/src/i18n/rtl';
-import { colors, fonts, radius, spacing } from '@/src/theme';
+import { fonts, radius, spacing, themedStyles, useTheme } from '@/src/theme';
 
 /** Space kept between the focused field and the top of the keyboard. */
 const KEYBOARD_GAP = 24;
 
 export default function AddScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { decks, activeDeck, select } = useDecks();
   const { create } = useActiveCards();
   const [sourceText, setSourceText] = useState('');
@@ -111,7 +107,7 @@ export default function AddScreen() {
           value={sourceText}
           onChangeText={setSourceText}
           placeholder={`Word in ${activeDeck.sourceLanguage}`}
-          placeholderTextColor={colors.tabInactive}
+          placeholderTextColor={colors.faint}
           style={[
             styles.input,
             directionalTextStyle(sourceText, activeDeck.sourceLanguage),
@@ -127,7 +123,7 @@ export default function AddScreen() {
           value={destinationText}
           onChangeText={setDestinationText}
           placeholder={`Word in ${activeDeck.destinationLanguage}`}
-          placeholderTextColor={colors.tabInactive}
+          placeholderTextColor={colors.faint}
           style={[
             styles.input,
             directionalTextStyle(
@@ -150,7 +146,7 @@ export default function AddScreen() {
           value={exampleText}
           onChangeText={setExampleText}
           placeholder="A sentence using the word"
-          placeholderTextColor={colors.tabInactive}
+          placeholderTextColor={colors.faint}
           style={[
             styles.input,
             styles.exampleInput,
@@ -181,7 +177,7 @@ export default function AddScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   flex: {
     flex: 1,
   },
@@ -199,26 +195,26 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.inkSoft,
+    color: colors.textSoft,
     marginTop: spacing.sm,
   },
   hint: {
     fontFamily: fonts.body,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.tabInactive,
+    color: colors.faint,
     marginBottom: 2,
   },
   input: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.field,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     fontFamily: fonts.body,
     fontSize: 18,
-    color: colors.ink,
+    color: colors.text,
   },
   exampleInput: {
     minHeight: 88,
@@ -227,7 +223,7 @@ const styles = StyleSheet.create({
   },
   button: {
     marginTop: spacing.lg,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingVertical: 15,
     paddingHorizontal: spacing.md,
@@ -239,6 +235,6 @@ const styles = StyleSheet.create({
   buttonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 17,
-    color: colors.white,
+    color: colors.onAccent,
   },
-});
+}));

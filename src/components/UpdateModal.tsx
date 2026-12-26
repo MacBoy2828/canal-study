@@ -1,14 +1,8 @@
-import {
-  ActivityIndicator,
-  Modal,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { PressableScale } from '@/src/components/PressableScale';
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 import type { DownloadProgress } from '@/src/updates/installer';
 import type { LatestRelease } from '@/src/updates/github';
 import type { UpdateStatus } from '@/src/updates/useAppUpdate';
@@ -89,6 +83,8 @@ export function UpdateModal({
   onConfirm,
   onRetryCheck,
 }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const copy = statusCopy(status, latest, localVersion, error);
   const busy = status === 'checking' || status === 'downloading' || status === 'installing';
   const canInstall = status === 'available';
@@ -105,7 +101,7 @@ export function UpdateModal({
           <Text style={styles.body}>{copy.body}</Text>
 
           {busy ? (
-            <ActivityIndicator color={colors.orange} style={{ marginVertical: spacing.md }} />
+            <ActivityIndicator color={colors.accent} style={{ marginVertical: spacing.md }} />
           ) : null}
 
           {status === 'downloading' && progress ? (
@@ -154,7 +150,7 @@ export function UpdateModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -162,41 +158,41 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   card: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sheet,
     padding: spacing.lg,
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.float,
   },
   title: {
     fontFamily: fonts.displayBold,
     fontSize: 24,
     letterSpacing: -0.3,
-    color: colors.ink,
+    color: colors.text,
   },
   body: {
     fontFamily: fonts.body,
     fontSize: 16,
     lineHeight: 22,
-    color: colors.slate,
+    color: colors.muted,
   },
   progressTrack: {
     height: 8,
     borderRadius: radius.sm,
-    backgroundColor: colors.mist,
+    backgroundColor: colors.bg,
     overflow: 'hidden',
     marginTop: spacing.sm,
   },
   progressFill: {
     height: '100%',
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
   },
   progressLabel: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
   },
   actions: {
@@ -213,12 +209,12 @@ const styles = StyleSheet.create({
   },
   secondaryText: {
     fontFamily: fonts.bodySemi,
-    color: colors.slate,
+    color: colors.muted,
     fontSize: 16,
   },
   primary: {
     flexGrow: 1,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     alignItems: 'center',
     paddingVertical: spacing.md,
@@ -227,7 +223,7 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     fontFamily: fonts.bodySemi,
-    color: colors.white,
+    color: colors.onAccent,
     fontSize: 16,
   },
-});
+}));

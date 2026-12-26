@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
-import { colors } from '@/src/theme';
+import { themedStyles, useTheme } from '@/src/theme';
 
-import { chartStyles } from './BarChart';
+import { useChartStyles } from './BarChart';
 
 type Props = {
   /** 0–1 per point; null leaves a gap. */
@@ -17,6 +17,9 @@ type Props = {
 
 /** A 0–100% line with guides at 50% and 100%. */
 export function LineChart({ values, height = 110, startLabel, endLabel, accessibilityLabel }: Props) {
+  const styles = useStyles();
+  const chartStyles = useChartStyles();
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const pad = 4;
   const x = (i: number) => (values.length <= 1 ? width / 2 : (i / (values.length - 1)) * (width - pad * 2) + pad);
@@ -46,7 +49,7 @@ export function LineChart({ values, height = 110, startLabel, endLabel, accessib
                 x2={width}
                 y1={y(g)}
                 y2={y(g)}
-                stroke={g === 0 ? colors.mistDeep : colors.paperEdge}
+                stroke={g === 0 ? colors.line : colors.border}
                 strokeWidth={1}
                 strokeDasharray={g === 0.5 ? '4 4' : undefined}
               />
@@ -77,12 +80,12 @@ export function LineChart({ values, height = 110, startLabel, endLabel, accessib
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   guide: {
     position: 'absolute',
     right: 0,
     fontSize: 11,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     paddingHorizontal: 2,
   },
   bottomRow: {
@@ -90,4 +93,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 6,
   },
-});
+}));

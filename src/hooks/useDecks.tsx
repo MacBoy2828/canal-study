@@ -16,10 +16,13 @@ import {
   setActiveDeckId,
   setArchiveAfterCorrect as saveArchiveAfterCorrect,
   setDailyGoal as saveDailyGoal,
+  setLearningGroupPercent as saveLearningGroupPercent,
   setModeWeights as saveModeWeights,
 } from '@/src/db/settings';
 import type { Deck, NewDeck } from '@/src/db/types';
 import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
+import { DEFAULT_GROUP_PERCENT } from '@/src/study/learningQueue';
+import type { QuestionDirection } from '@/src/study/questionDirection';
 import { DEFAULT_MODE_WEIGHTS, type ModeWeights } from '@/src/study/studyFormat';
 
 type DecksContextValue = {
@@ -32,6 +35,8 @@ type DecksContextValue = {
   update: (id: string, input: NewDeck) => Promise<void>;
   remove: (id: string) => Promise<void>;
   select: (id: string) => Promise<void>;
+  /** Which side Study asks for a pair; applies from the next card. */
+  setQuestionDirection: (id: string, direction: QuestionDirection) => Promise<void>;
   setArchiveAfterCorrect: (value: number) => Promise<void>;
   /** How often each study format appears. */
   modeWeights: ModeWeights;
@@ -39,6 +44,9 @@ type DecksContextValue = {
   /** Cards to answer per day. */
   dailyGoal: number;
   setDailyGoal: (value: number) => Promise<void>;
+  /** Share of a pair's active cards in its learning group. */
+  learningGroupPercent: number;
+  setLearningGroupPercent: (value: number) => Promise<void>;
 };
 
 const DecksContext = createContext<DecksContextValue | null>(null);
@@ -50,6 +58,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
   const [archiveAfterCorrect, setArchiveAfterCorrectState] = useState(10);
   const [modeWeights, setModeWeightsState] = useState<ModeWeights>(DEFAULT_MODE_WEIGHTS);
   const [dailyGoal, setDailyGoalState] = useState(DEFAULT_DAILY_GOAL);
+  const [learningGroupPercent, setLearningGroupPercentState] = useState<number>(DEFAULT_GROUP_PERCENT);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -63,6 +72,7 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       setArchiveAfterCorrectState(settings.archiveAfterCorrect);
       setModeWeightsState(settings.modeWeights);
       setDailyGoalState(settings.dailyGoal);
+      setLearningGroupPercentState(settings.learningGroupPercent);
 
       let current: Deck | null = null;
       if (settings.activeDeckId) {
@@ -129,6 +139,16 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db, refresh]
   );
 
+  const setQuestionDirection = useCallback(
+    async (id: string, direction: QuestionDirection) => {
+      const clean = await decksDb.setQuestionDirection(db, id, direction);
+      // Update in place; a full refresh is not needed for this.
+      setDecks((list) => list.map((d) => (d.id === id ? { ...d, questionDirection: clean } : d)));
+      setActiveDeck((d) => (d && d.id === id ? { ...d, questionDirection: clean } : d));
+    },
+    [db]
+  );
+
   const setArchiveAfterCorrect = useCallback(
     async (value: number) => {
       const clamped = Math.max(1, Math.min(100, Math.round(value)));
@@ -153,6 +173,13 @@ export function DecksProvider({ children }: { children: ReactNode }) {
     [db]
   );
 
+  const setLearningGroupPercent = useCallback(
+    async (value: number) => {
+      setLearningGroupPercentState(await saveLearningGroupPercent(db, value));
+    },
+    [db]
+  );
+
   const value = useMemo(
     () => ({
       decks,
@@ -164,11 +191,14 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       update,
       remove,
       select,
+      setQuestionDirection,
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
       dailyGoal,
       setDailyGoal,
+      learningGroupPercent,
+      setLearningGroupPercent,
     }),
     [
       decks,
@@ -180,11 +210,14 @@ export function DecksProvider({ children }: { children: ReactNode }) {
       update,
       remove,
       select,
+      setQuestionDirection,
       setArchiveAfterCorrect,
       modeWeights,
       setModeWeights,
       dailyGoal,
       setDailyGoal,
+      learningGroupPercent,
+      setLearningGroupPercent,
     ]
   );
 

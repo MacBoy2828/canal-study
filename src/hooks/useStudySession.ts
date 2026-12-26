@@ -3,14 +3,14 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import * as cardsDb from '@/src/db/cards';
+import { loadQueue, pickFromQueue, type QueueSnapshot } from '@/src/db/learning';
 import { claimNewMilestones, getMilestoneStats } from '@/src/db/milestones';
 import { getDayTotals, getStudyDays } from '@/src/db/progress';
-import type { Deck, Flashcard, StudyMode } from '@/src/db/types';
+import type { Deck, Flashcard } from '@/src/db/types';
 import { answerHaptic } from '@/src/feedback/haptics';
 import { useDecks } from '@/src/hooks/useDecks';
 import { refreshStudyReminder } from '@/src/reminders/refreshStudyReminder';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
-import { isRtlContent } from '@/src/i18n/rtl';
 import { compareAnswer, type AnswerComparison } from '@/src/study/compareAnswer';
 import {
   nextFocusCard,
@@ -24,119 +24,12 @@ import { GradeGuard } from '@/src/study/gradeGuard';
 import { emptyDay, type DayTotals } from '@/src/study/progress';
 import { canKeepCard, deckKey } from '@/src/study/keepPrompt';
 import type { Milestone } from '@/src/study/milestones';
-import { selectNextCard } from '@/src/study/selectNextCard';
+import type { QueueCounts } from '@/src/study/learningQueue';
 import { computeStreak, type Streak } from '@/src/study/streak';
-import {
-  pickStudyFormat,
-  type ModeWeights,
-  type StudyFormat,
-} from '@/src/study/studyFormat';
+import { drawPrompt, type StudyPrompt } from '@/src/study/buildPrompt';
 
 export type { StudyFormat } from '@/src/study/studyFormat';
-
-export type StudyPrompt = {
-  /** Unique per draw, so the UI resets even when the same card comes back. */
-  drawId: number;
-  card: Flashcard;
-  mode: StudyMode;
-  format: StudyFormat;
-  prompt: string;
-  answer: string;
-  promptLabel: string;
-  answerLabel: string;
-  example: string;
-  /** Shuffled options for multiple-choice prompts. */
-  options?: string[];
-  /** Right-to-left scripts (Persian, Arabic, Hebrew) need RTL layout. */
-  promptRtl: boolean;
-  answerRtl: boolean;
-};
-
-function shuffle<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
-function uniqueAnswers(values: string[], correct: string): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const value of values) {
-    const trimmed = value.trim();
-    if (!trimmed) continue;
-    const key = trimmed.toLocaleLowerCase();
-    if (key === correct.trim().toLocaleLowerCase()) continue;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push(trimmed);
-  }
-  return result;
-}
-
-function buildPrompt(
-  drawId: number,
-  card: Flashcard,
-  mode: StudyMode,
-  deck: Deck,
-  pool: Flashcard[],
-  weights: ModeWeights
-): StudyPrompt {
-  const base =
-    mode === 'source-to-dest'
-      ? {
-          prompt: card.sourceText,
-          answer: card.destinationText,
-          promptLabel: deck.sourceLanguage,
-          answerLabel: deck.destinationLanguage,
-        }
-      : {
-          prompt: card.destinationText,
-          answer: card.sourceText,
-          promptLabel: deck.destinationLanguage,
-          answerLabel: deck.sourceLanguage,
-        };
-  const example = card.exampleText;
-  const direction = {
-    promptRtl: isRtlContent(base.prompt, base.promptLabel),
-    answerRtl: isRtlContent(base.answer, base.answerLabel),
-  };
-
-  const distractorPool = uniqueAnswers(
-    pool.map((item) =>
-      mode === 'source-to-dest' ? item.destinationText : item.sourceText
-    ),
-    base.answer
-  );
-
-  const format = pickStudyFormat(weights, distractorPool.length >= 3);
-
-  if (format === 'choice') {
-    const distractors = shuffle(distractorPool).slice(0, 3);
-    return {
-      drawId,
-      card,
-      mode,
-      format,
-      ...base,
-      ...direction,
-      example,
-      options: shuffle([base.answer, ...distractors]),
-    };
-  }
-
-  return {
-    drawId,
-    card,
-    mode,
-    format,
-    ...base,
-    ...direction,
-    example,
-  };
-}
+export type { StudyPrompt } from '@/src/study/buildPrompt';
 
 /** Shown once when today's answers reach the daily goal. */
 export type GoalSummary = {
@@ -147,7 +40,19 @@ export type GoalSummary = {
 
 export function useStudySession() {
   const db = useSQLiteContext();
-  const { activeDeck, archiveAfterCorrect, select, decks, modeWeights, dailyGoal } = useDecks();
+  const {
+    activeDeck,
+    archiveAfterCorrect,
+    select,
+    decks,
+    modeWeights,
+    dailyGoal,
+    learningGroupPercent,
+  } = useDecks();
+  const groupPercentRef = useRef(learningGroupPercent);
+  groupPercentRef.current = learningGroupPercent;
+  /** Learning / waiting / learned counts of the loaded pair. */
+  const [counts, setCounts] = useState<QueueCounts | null>(null);
   /** Answers given today (all pairs), for the daily goal. */
   const [today, setToday] = useState<DayTotals>(() => emptyDay(dayKey(new Date())));
   const todayRef = useRef(today);
@@ -183,7 +88,6 @@ export function useStudySession() {
   const modeWeightsRef = useRef(modeWeights);
   modeWeightsRef.current = modeWeights;
   const [loading, setLoading] = useState(true);
-  const recentCardIdsRef = useRef<string[]>([]);
   const drawCounterRef = useRef(0);
   const gradeGuardRef = useRef(new GradeGuard());
   /** When the current card appeared, for "time studied". */
@@ -199,8 +103,20 @@ export function useStudySession() {
   const syncRunningRef = useRef(false);
   const syncAgainRef = useRef(false);
 
-  const drawNext = useCallback((cards: Flashcard[], deck: Deck | null) => {
-    if (!deck || cards.length === 0) {
+  /** Loads the pair's cards and learning group (filling open places). */
+  const loadPool = useCallback(
+    async (deckId: string): Promise<QueueSnapshot> => {
+      const snapshot = await loadQueue(db, deckId, groupPercentRef.current);
+      setPool(snapshot.cards);
+      setCounts(snapshot.counts);
+      return snapshot;
+    },
+    [db]
+  );
+
+  const drawNext = useCallback((snapshot: QueueSnapshot | null, deck: Deck | null) => {
+    const cards = snapshot?.cards ?? [];
+    if (!deck || !snapshot || cards.length === 0) {
       setCurrent(null);
       setRevealed(false);
       setPickedOption(null);
@@ -219,7 +135,7 @@ export function useStudySession() {
     } else if (run) {
       card = null;
     } else {
-      card = selectNextCard(cards, recentCardIdsRef.current);
+      card = pickFromQueue(snapshot);
     }
     if (!card) {
       setCurrent(null);
@@ -228,22 +144,11 @@ export function useStudySession() {
       setTypedAnswer(null);
       return;
     }
-    recentCardIdsRef.current = [
-      ...recentCardIdsRef.current,
-      card.id,
-    ].slice(-8);
-    const mode: StudyMode =
-      Math.random() < 0.5 ? 'source-to-dest' : 'dest-to-source';
+    // The latest saved direction, so a change applies from the next card.
+    const latest = activeDeckRef.current?.id === deck.id ? activeDeckRef.current : deck;
     shownAtRef.current = Date.now();
     setCurrent(
-      buildPrompt(
-        ++drawCounterRef.current,
-        card,
-        mode,
-        deck,
-        cards,
-        modeWeightsRef.current
-      )
+      drawPrompt(++drawCounterRef.current, card, latest, cards, modeWeightsRef.current)
     );
     setRevealed(false);
     setPickedOption(null);
@@ -272,7 +177,8 @@ export function useStudySession() {
           loadedDeckKeyRef.current = null;
           loadedDeckIdRef.current = null;
           setPool([]);
-          drawNext([], null);
+          setCounts(null);
+          drawNext(null, null);
           continue;
         }
         if (key !== loadedDeckKeyRef.current && !currentRef.current) {
@@ -280,20 +186,18 @@ export function useStudySession() {
           // card would also throw away a half-typed answer.
           setLoading(true);
         }
-        const cards = await cardsDb.listCards(db, deck.id, 'active');
+        const snapshot = await loadQueue(db, deck.id, groupPercentRef.current);
+        const cards = snapshot.cards;
         if (deckKey(activeDeckRef.current) !== key) {
           // The pair changed while loading: load again for the new one.
           syncAgainRef.current = true;
           continue;
         }
         setPool(cards);
+        setCounts(snapshot.counts);
         const shown = currentRef.current?.card ?? null;
         if (!canKeepCard(shown, loadedDeckKeyRef.current, key, cards)) {
-          if (loadedDeckIdRef.current !== deck.id) {
-            // Another pair: its recent-card history does not apply.
-            recentCardIdsRef.current = [];
-          }
-          drawNext(cards, deck);
+          drawNext(snapshot, deck);
         }
         loadedDeckKeyRef.current = key;
         loadedDeckIdRef.current = deck.id;
@@ -307,6 +211,14 @@ export function useStudySession() {
       setLoading(false);
     }
   }, [db, drawNext]);
+
+  // A different group size fills open places right away (the card on
+  // screen stays).
+  useEffect(() => {
+    const deck = activeDeckRef.current;
+    if (!deck || loadedDeckIdRef.current !== deck.id) return;
+    loadPool(deck.id).catch(() => undefined);
+  }, [learningGroupPercent, loadPool]);
 
   // A focused run was started (or ended): replace the card on screen.
   useEffect(() => {
@@ -359,9 +271,7 @@ export function useStudySession() {
       if (focusRunRef.current) {
         setFocusRun(recordFocusAnswer(focusRunRef.current, current.card.id, correct));
       }
-      const cards = await cardsDb.listCards(db, activeDeck.id, 'active');
-      setPool(cards);
-      drawNext(cards, activeDeck);
+      drawNext(await loadPool(activeDeck.id), activeDeck);
       const before = todayLoadedRef.current ? todayRef.current : null;
       try {
         const after = await loadToday();
@@ -385,7 +295,7 @@ export function useStudySession() {
         // Progress display only; the answer itself is saved.
       }
     },
-    [activeDeck, current, db, archiveAfterCorrect, drawNext, setFocusRun, loadToday, dailyGoal]
+    [activeDeck, current, db, archiveAfterCorrect, drawNext, loadPool, setFocusRun, loadToday, dailyGoal]
   );
 
   const answerChoice = useCallback((option: string) => {
@@ -432,6 +342,8 @@ export function useStudySession() {
     revealed,
     loading,
     poolSize: pool.length,
+    /** Learning / waiting / learned counts for the pair. */
+    counts,
     archiveAfterCorrect,
     progressLabel,
     activeDeck,

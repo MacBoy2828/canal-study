@@ -8,12 +8,13 @@ Everything stays on your phone. No account. No cloud.
 
 - **Study** — flip cards, then swipe or tap Correct / Wrong; a ring shows today's progress toward your daily goal, with a summary when you reach it; "Review hard words" runs a short round of the words you miss most  
 - **Add** — quickly enter new words (keyboard stays open for the next one)  
-- **Cards** — browse and edit your active deck  
-- **Archive** — cards move here after enough correct answers; restore anytime  
+- **Cards** — browse and edit your active deck; switch to **Archive** at the top to see cards moved there after enough correct answers, and restore them anytime  
 - **Progress** — today's cards, accuracy and time; your streak (one missed day a week is covered by a freeze) and a calendar of study days; 30-day charts; badges; per-pair counts; your hardest words, with a button to review them now  
-- **Settings** — language pairs, archive rule, daily goal, study modes, backup & import (JSON includes your study history), daily reminder (mentions your streak), updates  
+- **Settings** — appearance (System / Light / Dark), language pairs, learning group, archive rule, daily goal, study modes, backup & import (JSON includes your study history), daily reminder (mentions your streak), updates  
 
-Study mixes both directions (e.g. Spanish→English and English→Spanish). About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
+Study mixes both directions (e.g. Spanish→English and English→Spanish) by default. Tap the direction button on Study to ask only one side for that pair (for example *Dutch → Persian* or *Persian → Dutch*); it applies to flashcards, multiple choice, typed answers and the hard-words review, from the next card. About **3 in 4** prompts are classic flashcards; about **1 in 4** are **multiple-choice** with four answers (when you have enough cards).
+
+The look is *Still Water*: calm off-white (or deep green-black in dark mode), white cards and a teal accent, with the warm Canal amber on the streak and empty screens. Persian and other right-to-left text uses the Vazirmatn font.
 
 ## Screenshots
 
@@ -56,6 +57,7 @@ On Android you may also need to allow **Alarms & reminders** (exact alarms) so t
 ## Tips
 
 - Switch language pairs with the chips at the top of Study / Add / Cards / Archive.
+- **Learning group:** Study works on a group of cards from each pair (Settings → Learning group: 10%, 25% or 50% of the pair's cards, at least 20). A card you get wrong comes back after about 5–8 other cards, then after about 15–20 once you get it right. Three right answers in a row make it *learned*: it leaves the group, the next waiting card takes its place, and it comes back for review after about 3, 7, 16, then 35 days. The Study screen shows how many cards are learning, waiting and learned.
 - **Archive after correct answers** is how many times you must answer a card correctly before it goes to the Archive (all pairs). Cards you keep getting wrong stay in Study. Raising the number can bring some archived cards back; lowering it archives cards that already reach it.
 - Manual **Restore** in Archive resets that card’s counters.
 

@@ -1,6 +1,6 @@
-import { Platform, StyleSheet, Text, TextInput } from 'react-native';
+import { Platform, Text, TextInput } from 'react-native';
 
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 type SearchBoxProps = {
   value: string;
@@ -14,12 +14,14 @@ export function CardSearchBox({
   onChangeText,
   placeholder = 'Search cards…',
 }: SearchBoxProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <TextInput
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
-      placeholderTextColor={colors.tabInactive}
+      placeholderTextColor={colors.faint}
       style={styles.search}
       autoCapitalize="none"
       autoCorrect={false}
@@ -31,31 +33,32 @@ export function CardSearchBox({
 
 /** Shown when a search matches no cards. */
 export function NoSearchMatches({ query }: { query: string }) {
+  const styles = useStyles();
   return (
     <Text style={styles.emptySearch}>No cards match “{query.trim()}”.</Text>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   search: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: Platform.OS === 'ios' ? 12 : 10,
     fontFamily: fonts.body,
     fontSize: 16,
-    color: colors.ink,
+    color: colors.text,
     marginBottom: spacing.sm,
     ...shadows.soft,
   },
   emptySearch: {
     fontFamily: fonts.body,
     fontSize: 15,
-    color: colors.slate,
+    color: colors.muted,
     textAlign: 'center',
     marginTop: spacing.lg,
     paddingHorizontal: spacing.md,
   },
-});
+}));

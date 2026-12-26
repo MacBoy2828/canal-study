@@ -1,8 +1,8 @@
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { PressableScale } from '@/src/components/PressableScale';
-import { colors, fonts, motion, radius, spacing } from '@/src/theme';
+import { fonts, motion, radius, spacing, themedStyles } from '@/src/theme';
 
 type GradeProps = {
   visible: boolean;
@@ -27,6 +27,7 @@ type ContinueProps = {
 type Props = GradeProps | ContinueProps;
 
 export function GradeButtons(props: Props) {
+  const styles = useStyles();
   if (!props.visible) return null;
 
   if (props.onContinue) {
@@ -69,7 +70,7 @@ export function GradeButtons(props: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -88,11 +89,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.correct,
   },
   continue: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
   },
   label: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.white,
+    color: colors.onAccent,
   },
-});
+}));

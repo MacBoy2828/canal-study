@@ -10,7 +10,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 
 import { goalProgress } from '@/src/study/dailyGoal';
-import { colors, fonts } from '@/src/theme';
+import { fonts, themedStyles, useTheme } from '@/src/theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -22,6 +22,8 @@ type Props = {
 
 /** Today's cards against the daily goal, as a ring with the count inside. */
 export function GoalRing({ answered, goal, size = 52 }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const stroke = 5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -53,15 +55,15 @@ export function GoalRing({ answered, goal, size = 52 }: Props) {
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={colors.paperWarm}
+          stroke={colors.cardSunk}
           strokeWidth={stroke}
-          fill={colors.paper}
+          fill={colors.card}
         />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={done ? colors.correct : colors.orange}
+          stroke={done ? colors.correct : colors.accent}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"
@@ -82,7 +84,7 @@ export function GoalRing({ answered, goal, size = 52 }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   center: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -91,12 +93,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemi,
     fontSize: 15,
     lineHeight: 17,
-    color: colors.ink,
+    color: colors.text,
   },
   goal: {
     fontFamily: fonts.body,
     fontSize: 10,
     lineHeight: 12,
-    color: colors.slate,
+    color: colors.muted,
   },
-});
+}));

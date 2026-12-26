@@ -1,28 +1,22 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 import type { DayKey } from '@/src/study/days';
 import { heatmapWeeks, monthLabels, type DayTotals } from '@/src/study/progress';
-import { colors } from '@/src/theme';
+import { themedStyles, useTheme, type Palette } from '@/src/theme';
 
-import { chartStyles } from './BarChart';
+import { useChartStyles } from './BarChart';
 
 const CELL = 13;
 const GAP = 3;
 const LABEL_WIDTH = 18;
 const MAX_WEEKS = 53;
 
-export const HEAT_COLORS = [
-  colors.paperWarm,
-  'rgba(232, 90, 58, 0.28)',
-  'rgba(232, 90, 58, 0.5)',
-  'rgba(232, 90, 58, 0.75)',
-  colors.orange,
-] as const;
-
-/** Missed days that a streak freeze covered. */
-export const FREEZE_COLOR = 'rgba(70, 140, 200, 0.35)';
+/** Activity levels, from no answers to a lot; missed days a freeze covered are `freeze`. */
+function heatColors(colors: Palette): readonly string[] {
+  return [...colors.heat, colors.accent];
+}
 
 type Props = {
   rows: DayTotals[];
@@ -33,6 +27,11 @@ type Props = {
 
 /** Study days as a calendar: one column per week, Monday at the top. */
 export function StudyCalendar({ rows, today, frozenDays = [], accessibilityLabel }: Props) {
+  const styles = useStyles();
+  const chartStyles = useChartStyles();
+  const { colors } = useTheme();
+  const HEAT_COLORS = heatColors(colors);
+  const FREEZE_COLOR = colors.freeze;
   const [width, setWidth] = useState(0);
   const frozen = useMemo(() => new Set(frozenDays), [frozenDays]);
   const weeks = Math.max(
@@ -87,7 +86,7 @@ export function StudyCalendar({ rows, today, frozenDays = [], accessibilityLabel
                           ? FREEZE_COLOR
                           : HEAT_COLORS[cell.level]
                       }
-                      stroke={cell.day === today ? colors.ink : undefined}
+                      stroke={cell.day === today ? colors.text : undefined}
                       strokeWidth={cell.day === today ? 1.5 : 0}
                     />
                   )
@@ -114,7 +113,7 @@ export function StudyCalendar({ rows, today, frozenDays = [], accessibilityLabel
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(() => ({
   months: {
     height: 18,
   },
@@ -148,4 +147,4 @@ const styles = StyleSheet.create({
     height: 11,
     borderRadius: 2,
   },
-});
+}));

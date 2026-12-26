@@ -1,9 +1,9 @@
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 
 import { PressableScale } from '@/src/components/PressableScale';
 import { deckLabel } from '@/src/db/decks';
 import type { Deck } from '@/src/db/types';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   decks: Deck[];
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function DeckSwitcher({ decks, activeDeckId, onSelect }: Props) {
+  const styles = useStyles();
   if (decks.length === 0) return null;
 
   return (
@@ -40,7 +41,7 @@ export function DeckSwitcher({ decks, activeDeckId, onSelect }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   scroll: {
     marginBottom: spacing.md,
     flexGrow: 0,
@@ -59,21 +60,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.glass,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.soft,
   },
   chipActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   chipText: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.inkSoft,
+    color: colors.textSoft,
   },
   chipTextActive: {
     fontFamily: fonts.bodySemi,
-    color: colors.paper,
+    color: colors.onAccent,
   },
-});
+}));

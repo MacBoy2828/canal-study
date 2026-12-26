@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeOutUp, SlideInUp, useReducedMotion } from 'react-native-reanimated';
 
 import type { Milestone, MilestoneKind } from '@/src/study/milestones';
-import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
+import { fonts, radius, shadows, spacing, themedStyles, useTheme } from '@/src/theme';
 
 export const MILESTONE_ICONS: Record<MilestoneKind, keyof typeof Ionicons.glyphMap> = {
   answers: 'ribbon',
@@ -22,6 +22,8 @@ type Props = {
 
 /** A new badge, sliding in at the top for a few seconds. Tap to close. */
 export function BadgeBanner({ badges, onDone }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const badge = badges[badges.length - 1];
 
@@ -47,7 +49,7 @@ export function BadgeBanner({ badges, onDone }: Props) {
         accessibilityLabel={`New badge: ${badge.title}. ${badge.description}.`}
       >
         <View style={styles.icon}>
-          <Ionicons name={MILESTONE_ICONS[badge.kind]} size={22} color={colors.white} />
+          <Ionicons name={MILESTONE_ICONS[badge.kind]} size={22} color={colors.onAccent} />
         </View>
         <View style={styles.text}>
           <Text style={styles.kicker}>New badge</Text>
@@ -62,7 +64,7 @@ export function BadgeBanner({ badges, onDone }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   wrap: {
     position: 'absolute',
     top: spacing.sm,
@@ -78,10 +80,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     width: '100%',
     maxWidth: 440,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.orangeSoft,
+    borderColor: colors.accentSoft,
     padding: spacing.md,
     ...shadows.lift,
   },
@@ -89,7 +91,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.orange,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -99,18 +101,18 @@ const styles = StyleSheet.create({
   kicker: {
     fontFamily: fonts.bodyMedium,
     fontSize: 12,
-    color: colors.orangeDeep,
+    color: colors.accentText,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   title: {
     fontFamily: fonts.display,
     fontSize: 18,
-    color: colors.ink,
+    color: colors.text,
   },
   description: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
   },
-});
+}));

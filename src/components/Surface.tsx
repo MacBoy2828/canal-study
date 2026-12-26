@@ -1,8 +1,8 @@
 import { ReactNode } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { colors, motion, radius, shadows, spacing } from '@/src/theme';
+import { motion, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   children: ReactNode;
@@ -17,6 +17,7 @@ export function Surface({
   delay = 0,
   elevated = false,
 }: Props) {
+  const styles = useStyles();
   return (
     <Animated.View
       entering={FadeInDown.duration(motion.normal).delay(delay)}
@@ -27,17 +28,17 @@ export function Surface({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   surface: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
     ...shadows.soft,
   },
   elevated: {
     ...shadows.lift,
   },
-});
+}));

@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { DeckSwitcher } from '@/src/components/DeckSwitcher';
+import { DirectionSwitch } from '@/src/components/DirectionSwitch';
 import { EmptyState } from '@/src/components/EmptyState';
 import { FlashCardFace } from '@/src/components/FlashCard';
 import { GoalRing } from '@/src/components/GoalRing';
@@ -19,19 +20,23 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { SwipeDeck } from '@/src/components/SwipeDeck';
 import { deckLabel } from '@/src/db/decks';
 import { getHardestCards } from '@/src/db/stats';
+import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyFocus } from '@/src/hooks/useStudyFocus';
 import { useStudySession } from '@/src/hooks/useStudySession';
-import { colors, fonts, motion, radius, spacing } from '@/src/theme';
+import { fonts, motion, radius, spacing, themedStyles, useTheme } from '@/src/theme';
 
 /** Room under a typed-answer field for its Check button. */
 const TYPED_KEYBOARD_GAP = 90;
 
 export default function StudyScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const {
     current,
     revealed,
     loading,
     poolSize,
+    counts,
     progressLabel,
     activeDeck,
     decks,
@@ -53,6 +58,8 @@ export default function StudyScreen() {
     newBadges,
     dismissBadges,
   } = useStudySession();
+
+  const { setQuestionDirection } = useDecks();
 
   // Words of this pair you most often get wrong, for a short review.
   const db = useSQLiteContext();
@@ -125,7 +132,7 @@ export default function StudyScreen() {
       <ScreenBackground>
         <BrandHeader subtitle="Flashcards" />
         <View style={styles.center}>
-          <ActivityIndicator color={colors.orange} size="large" />
+          <ActivityIndicator color={colors.accent} size="large" />
         </View>
         {summaryOverlay}
       </ScreenBackground>
@@ -152,7 +159,7 @@ export default function StudyScreen() {
       <ScreenBackground>
         <BrandHeader subtitle={focusRun.title} />
         <View style={styles.center}>
-          <ActivityIndicator color={colors.orange} size="large" />
+          <ActivityIndicator color={colors.accent} size="large" />
           <PressableScale onPress={endFocus} style={styles.focusEnd}>
             <Text style={styles.focusEndText}>End review</Text>
           </PressableScale>
@@ -251,6 +258,10 @@ export default function StudyScreen() {
           onSelect={(id) => void select(id)}
         />
       )}
+      <DirectionSwitch
+        deck={activeDeck}
+        onChange={(direction) => void setQuestionDirection(activeDeck.id, direction)}
+      />
       {/* Keyboard-aware so the typed-answer field and its button stay visible. */}
       <KeyboardAwareScrollView
         style={styles.scroll}
@@ -284,13 +295,22 @@ export default function StudyScreen() {
             {deckLabel(activeDeck)} · {poolSize} card
             {poolSize === 1 ? '' : 's'}
           </Text>
+          {counts && !focusRun ? (
+            <Text
+              style={styles.queueCounts}
+              accessibilityLabel={`${counts.learning} learning, ${counts.waiting} waiting, ${counts.learned} learned`}
+            >
+              {counts.learning} learning · {counts.waiting} waiting · {counts.learned} learned
+              {counts.due > 0 ? ` (${counts.due} to review)` : ''}
+            </Text>
+          ) : null}
           {!focusRun && hardIds.length > 0 ? (
             <PressableScale
               onPress={reviewHardWords}
               style={styles.hardButton}
               accessibilityLabel={`Review your ${hardIds.length} hardest words`}
             >
-              <Ionicons name="flash-outline" size={15} color={colors.orangeDeep} />
+              <Ionicons name="flash-outline" size={15} color={colors.accentText} />
               <Text style={styles.hardButtonText}>Review hard words ({hardIds.length})</Text>
             </PressableScale>
           ) : null}
@@ -301,7 +321,7 @@ export default function StudyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -331,7 +351,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.orangeGlow,
+    backgroundColor: colors.accentGlow,
     borderRadius: radius.md,
     paddingLeft: spacing.md,
     paddingRight: spacing.xs,
@@ -342,10 +362,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.ink,
+    color: colors.text,
   },
   focusEnd: {
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -355,30 +375,30 @@ const styles = StyleSheet.create({
   focusEndText: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.ink,
+    color: colors.text,
   },
   summary: {
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.paper,
+    backgroundColor: colors.card,
     borderRadius: radius.card,
     padding: spacing.xl,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
   },
   summaryTitle: {
     fontFamily: fonts.display,
     fontSize: 24,
-    color: colors.ink,
+    color: colors.text,
   },
   summaryText: {
     fontFamily: fonts.body,
     fontSize: 17,
-    color: colors.slate,
+    color: colors.muted,
   },
   summaryButton: {
     marginTop: spacing.md,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.accent,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -386,7 +406,7 @@ const styles = StyleSheet.create({
   summaryButtonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 16,
-    color: colors.white,
+    color: colors.onAccent,
   },
   footer: {
     alignItems: 'center',
@@ -396,7 +416,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.orangeGlow,
+    backgroundColor: colors.accentGlow,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -404,20 +424,26 @@ const styles = StyleSheet.create({
   hardButtonText: {
     fontFamily: fonts.bodySemi,
     fontSize: 14,
-    color: colors.orangeDeep,
+    color: colors.accentText,
+  },
+  queueCounts: {
+    textAlign: 'center',
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.muted,
   },
   poolHint: {
     alignSelf: 'center',
     textAlign: 'center',
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
-    color: colors.slate,
+    color: colors.muted,
     backgroundColor: colors.glass,
     overflow: 'hidden',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.paperEdge,
+    borderColor: colors.border,
   },
-});
+}));

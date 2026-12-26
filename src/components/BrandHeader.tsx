@@ -1,21 +1,19 @@
-import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors, fonts, shadows, spacing } from '@/src/theme';
+import { fonts, shadows, spacing, themedStyles } from '@/src/theme';
 
 type Props = {
   subtitle?: string;
 };
 
 export function BrandHeader({ subtitle }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
-      <View style={styles.markWrap}>
-        <Image
-          source={require('../../assets/images/brand-mark.png')}
-          style={styles.mark}
-          contentFit="cover"
-        />
+      {/* The Canal mark: a card with the warm crescent. */}
+      <View style={styles.markWrap} accessibilityElementsHidden importantForAccessibility="no">
+        <View style={styles.crescent} />
+        <View style={styles.crescentCut} />
       </View>
       <View style={styles.textCol}>
         <Text style={styles.brand}>Canal</Text>
@@ -25,7 +23,7 @@ export function BrandHeader({ subtitle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -33,15 +31,32 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   markWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     overflow: 'hidden',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     ...shadows.soft,
   },
-  mark: {
-    width: 48,
-    height: 48,
+  crescent: {
+    position: 'absolute',
+    left: 11,
+    top: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.warm,
+  },
+  crescentCut: {
+    position: 'absolute',
+    left: 17,
+    top: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.card,
   },
   textCol: {
     flex: 1,
@@ -49,13 +64,13 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontFamily: fonts.displayBold,
-    fontSize: 28,
-    letterSpacing: -0.8,
-    color: colors.ink,
+    fontSize: 26,
+    letterSpacing: -0.6,
+    color: colors.text,
   },
   subtitle: {
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
-    color: colors.slate,
+    color: colors.muted,
   },
-});
+}));

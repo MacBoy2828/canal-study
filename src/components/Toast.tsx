@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 
-import { colors, fonts, motion, radius, shadows, spacing } from '@/src/theme';
+import { fonts, motion, radius, shadows, spacing, themedStyles } from '@/src/theme';
 
 export type ToastTone = 'info' | 'error';
 
@@ -23,6 +23,7 @@ export function Toast({
   durationMs,
   tone = 'info',
 }: Props) {
+  const styles = useStyles();
   const duration = durationMs ?? (tone === 'error' ? 3500 : 1800);
   useEffect(() => {
     if (!visible || !message) return;
@@ -49,7 +50,7 @@ export function Toast({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   anchor: {
     position: 'absolute',
     left: spacing.lg,
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
   toast: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.text,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -72,10 +73,10 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: fonts.bodySemi,
     fontSize: 15,
-    color: colors.white,
+    color: colors.onAccent,
     textAlign: 'center',
   },
-});
+}));
 
 /**
  * Toast state for a screen: `show` for confirmations, `showError` when

@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Dimensions, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -11,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, radius } from '@/src/theme';
+import { radius, themedStyles, useTheme } from '@/src/theme';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.28;
@@ -23,6 +24,8 @@ type Props = {
 };
 
 export function SwipeDeck({ children, enabled, onGrade }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const entering = useSharedValue(1);
@@ -107,23 +110,46 @@ export function SwipeDeck({ children, enabled, onGrade }: Props) {
         <Animated.View
           pointerEvents="none"
           style={[styles.overlay, styles.correct, correctOverlay]}
-        />
+        >
+          <View style={[styles.badge, styles.badgeCorrect]}>
+            <Ionicons name="checkmark" size={28} color={colors.onAccent} />
+          </View>
+        </Animated.View>
         <Animated.View
           pointerEvents="none"
           style={[styles.overlay, styles.wrong, wrongOverlay]}
-        />
+        >
+          <View style={[styles.badge, styles.badgeWrong]}>
+            <Ionicons name="close" size={28} color={colors.onAccent} />
+          </View>
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   deck: {
     width: '100%',
   },
   overlay: {
     ...StyleSheet.absoluteFill,
     borderRadius: radius.card,
+    alignItems: 'center',
+    paddingTop: 18,
+  },
+  badge: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeCorrect: {
+    backgroundColor: colors.correct,
+  },
+  badgeWrong: {
+    backgroundColor: colors.wrong,
   },
   correct: {
     backgroundColor: colors.correctSoft,
@@ -135,4 +161,4 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.wrong,
   },
-});
+}));
