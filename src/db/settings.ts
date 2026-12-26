@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { clampDailyGoal, DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
+import { sanitizeGroupPercent, type GroupPercent } from '@/src/study/learningQueue';
 import { sanitizeModeWeights, type ModeWeights } from '@/src/study/studyFormat';
 
 import { DEFAULT_ARCHIVE_AFTER_CORRECT } from './schema';
@@ -19,6 +20,7 @@ type SettingsRow = {
   mode_weight_choice: number | null;
   mode_weight_typed: number | null;
   daily_goal: number | null;
+  learning_group_percent: number | null;
 };
 
 function clampHour(hour: number): number {
@@ -32,7 +34,8 @@ function clampMinute(minute: number): number {
 export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
   const row = await db.getFirstAsync<SettingsRow>(
     `SELECT display_limit, active_deck_id, reminder_enabled, reminder_hour, reminder_minute,
-            mode_weight_flashcard, mode_weight_choice, mode_weight_typed, daily_goal
+            mode_weight_flashcard, mode_weight_choice, mode_weight_typed, daily_goal,
+            learning_group_percent
      FROM settings WHERE id = 1`
   );
   return {
@@ -47,6 +50,7 @@ export async function getSettings(db: SQLiteDatabase): Promise<Settings> {
       typed: row?.mode_weight_typed ?? undefined,
     }),
     dailyGoal: clampDailyGoal(row?.daily_goal ?? DEFAULT_DAILY_GOAL),
+    learningGroupPercent: sanitizeGroupPercent(row?.learning_group_percent),
   };
 }
 
@@ -110,6 +114,15 @@ export async function setModeWeights(
 export async function setDailyGoal(db: SQLiteDatabase, goal: number): Promise<number> {
   const clean = clampDailyGoal(goal);
   await db.runAsync(`UPDATE settings SET daily_goal = ? WHERE id = 1`, clean);
+  return clean;
+}
+
+export async function setLearningGroupPercent(
+  db: SQLiteDatabase,
+  percent: number
+): Promise<GroupPercent> {
+  const clean = sanitizeGroupPercent(percent);
+  await db.runAsync(`UPDATE settings SET learning_group_percent = ? WHERE id = 1`, clean);
   return clean;
 }
 

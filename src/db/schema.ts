@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { DEFAULT_DAILY_GOAL } from '@/src/study/dailyGoal';
+import { DEFAULT_GROUP_PERCENT } from '@/src/study/learningQueue';
 import { DEFAULT_MODE_WEIGHTS } from '@/src/study/studyFormat';
 
 /**
@@ -70,6 +71,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
   await migrateOrCreateCards(db);
   await ensureCardsColumns(db);
   await ensureReviewsTable(db);
+  await ensureLearningState(db);
 
   await runDataSteps(db);
 }
@@ -103,6 +105,35 @@ async function ensureReviewsTable(db: SQLiteDatabase): Promise<void> {
       achieved_at INTEGER NOT NULL
     );
   `);
+}
+
+/**
+ * The per-pair learning group (see src/study/learningQueue.ts): one row
+ * per card that joined the group, plus each pair's answer count. Cards
+ * without a row are waiting. Added on top of existing data; the first
+ * group is filled from your counters when Study opens.
+ */
+async function ensureLearningState(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS card_progress (
+      card_id TEXT PRIMARY KEY NOT NULL,
+      deck_id TEXT NOT NULL,
+      stage TEXT NOT NULL DEFAULT 'learning',
+      streak INTEGER NOT NULL DEFAULT 0,
+      due_step INTEGER,
+      level INTEGER NOT NULL DEFAULT 0,
+      due_at INTEGER,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS card_progress_deck ON card_progress (deck_id);
+  `);
+  const cols = await columnNames(db, 'decks');
+  if (!cols.includes('study_step')) {
+    await db.execAsync(`ALTER TABLE decks ADD COLUMN study_step INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!cols.includes('last_card_id')) {
+    await db.execAsync(`ALTER TABLE decks ADD COLUMN last_card_id TEXT`);
+  }
 }
 
 async function runDataSteps(db: SQLiteDatabase): Promise<void> {
@@ -167,6 +198,11 @@ async function ensureSettingsColumns(db: SQLiteDatabase): Promise<void> {
   if (!cols.includes('daily_goal')) {
     await db.execAsync(
       `ALTER TABLE settings ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT ${DEFAULT_DAILY_GOAL}`
+    );
+  }
+  if (!cols.includes('learning_group_percent')) {
+    await db.execAsync(
+      `ALTER TABLE settings ADD COLUMN learning_group_percent INTEGER NOT NULL DEFAULT ${DEFAULT_GROUP_PERCENT}`
     );
   }
   for (const [column, fallback] of modeColumns) {

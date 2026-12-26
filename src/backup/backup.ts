@@ -8,6 +8,7 @@ import {
   reconcileArchiveStatuses,
 } from '@/src/db/cards';
 import { createDeck, listDecks } from '@/src/db/decks';
+import { getDeckStep, saveProgress } from '@/src/db/learning';
 import { getSettings } from '@/src/db/settings';
 import type { Deck } from '@/src/db/types';
 
@@ -21,11 +22,17 @@ import {
   serializeBackup,
   serializeCsv,
   type BackupDeck,
+  type BackupLearning,
   type BackupReview,
   type ImportCard,
 } from './format';
 
 type CardRow = {
+  stage: 'learning' | 'learned' | null;
+  streak: number | null;
+  due_step: number | null;
+  level: number | null;
+  due_at: number | null;
   source_text: string;
   destination_text: string;
   example_text: string | null;
@@ -36,15 +43,41 @@ type CardRow = {
   updated_at: number;
 };
 
+function toBackupLearning(row: CardRow, step: number): BackupLearning | undefined {
+  if (row.stage === 'learned') {
+    return { stage: 'learned', streak: row.streak ?? 0, dueIn: null, level: row.level ?? 0, dueAt: row.due_at ?? 0 };
+  }
+  if (row.stage === 'learning') {
+    return {
+      stage: 'learning',
+      streak: row.streak ?? 0,
+      dueIn: row.due_step === null ? null : Math.max(0, row.due_step - step),
+      level: 0,
+      dueAt: null,
+    };
+  }
+  return undefined;
+}
+
 /** Active and archived cards of one pair, oldest first. */
 async function readDeckCards(db: SQLiteDatabase, deckId: string): Promise<BackupDeck['cards']> {
+  const { step } = await getDeckStep(db, deckId);
   const rows = await db.getAllAsync<CardRow>(
-    `SELECT source_text, destination_text, example_text, times_shown, times_correct,
-            status, created_at, updated_at
-     FROM cards WHERE deck_id = ? ORDER BY created_at ASC`,
+    `SELECT c.source_text, c.destination_text, c.example_text, c.times_shown, c.times_correct,
+            c.status, c.created_at, c.updated_at,
+            p.stage, p.streak, p.due_step, p.level, p.due_at
+     FROM cards c LEFT JOIN card_progress p ON p.card_id = c.id
+     WHERE c.deck_id = ? ORDER BY c.created_at ASC`,
     deckId
   );
   return rows.map((row) => ({
+    ...cardFields(row),
+    ...(toBackupLearning(row, step) ? { learning: toBackupLearning(row, step) } : {}),
+  }));
+}
+
+function cardFields(row: CardRow) {
+  return {
     sourceText: row.source_text,
     destinationText: row.destination_text,
     exampleText: row.example_text ?? '',
@@ -53,7 +86,7 @@ async function readDeckCards(db: SQLiteDatabase, deckId: string): Promise<Backup
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  }));
+  };
 }
 
 type ReviewRow = {
@@ -271,6 +304,7 @@ async function addCards(
   const now = Date.now();
   let added = 0;
   let skipped = 0;
+  let step: number | undefined;
   for (const card of cards) {
     const key = duplicateKey(card.sourceText, card.destinationText);
     if (seen.has(key)) {
@@ -279,12 +313,13 @@ async function addCards(
     }
     seen.add(key);
     const createdAt = card.createdAt ?? now;
+    const cardId = createCardId();
     await db.runAsync(
       `INSERT INTO cards (
         id, deck_id, source_text, destination_text, example_text,
         times_shown, times_correct, status, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      createCardId(),
+      cardId,
       deckId,
       card.sourceText,
       card.destinationText,
@@ -295,6 +330,19 @@ async function addCards(
       createdAt,
       card.updatedAt ?? createdAt
     );
+    if (card.learning) {
+      // Due-in counts are relative, so they fit this phone's answer count.
+      step ??= (await getDeckStep(db, deckId)).step;
+      const l = card.learning;
+      await saveProgress(db, deckId, {
+        cardId,
+        stage: l.stage,
+        streak: l.streak,
+        dueStep: l.dueIn === null ? null : step + l.dueIn,
+        level: l.level,
+        dueAt: l.dueAt,
+      });
+    }
     added += 1;
   }
   if (added > 0) {

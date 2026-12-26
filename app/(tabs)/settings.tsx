@@ -42,6 +42,7 @@ import { useDecks } from '@/src/hooks/useDecks';
 import { useStudyReminder } from '@/src/hooks/useStudyReminder';
 import { openExactAlarmSettings } from '@/src/reminders/studyReminder';
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN, DAILY_GOAL_STEP } from '@/src/study/dailyGoal';
+import { GROUP_PERCENT_OPTIONS, MIN_GROUP_SIZE } from '@/src/study/learningQueue';
 import { colors, fonts, radius, shadows, spacing } from '@/src/theme';
 import {
   clampModeWeight,
@@ -78,6 +79,8 @@ export default function SettingsScreen() {
     setModeWeights,
     dailyGoal,
     setDailyGoal,
+    learningGroupPercent,
+    setLearningGroupPercent,
   } = useDecks();
   const shares = modeShares(modeWeights);
   const enabledModes = STUDY_FORMATS.filter((f) => modeWeights[f] > 0).length;
@@ -471,6 +474,38 @@ export default function SettingsScreen() {
               >
                 <Text style={styles.stepperText}>+</Text>
               </PressableScale>
+            </View>
+          </Surface>
+
+          <Surface delay={175}>
+            <Text style={styles.title}>Learning group</Text>
+            <Text style={styles.copy}>
+              Study works on a group of cards from each pair: this share of
+              its cards in Study (at least {MIN_GROUP_SIZE}). A card you get
+              wrong comes back a few cards later. After 3 right answers in a
+              row it is learned and returns for review after about 3, 7, 16,
+              then 35 days, and the next waiting card joins the group.
+            </Text>
+            <View style={styles.backupRow}>
+              {GROUP_PERCENT_OPTIONS.map((percent) => {
+                const selected = learningGroupPercent === percent;
+                return (
+                  <PressableScale
+                    key={percent}
+                    onPress={() =>
+                      setLearningGroupPercent(percent).catch((err) =>
+                        toast.showError('Couldn’t save the learning group size.', err)
+                      )
+                    }
+                    style={[selected ? styles.button : styles.secondaryButton, styles.backupHalf]}
+                    accessibilityLabel={`Learning group ${percent}%${selected ? ', selected' : ''}`}
+                  >
+                    <Text style={selected ? styles.buttonText : styles.secondaryButtonText}>
+                      {percent}%
+                    </Text>
+                  </PressableScale>
+                );
+              })}
             </View>
           </Surface>
 

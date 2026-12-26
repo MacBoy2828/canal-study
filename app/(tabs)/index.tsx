@@ -32,6 +32,7 @@ export default function StudyScreen() {
     revealed,
     loading,
     poolSize,
+    counts,
     progressLabel,
     activeDeck,
     decks,
@@ -284,6 +285,15 @@ export default function StudyScreen() {
             {deckLabel(activeDeck)} · {poolSize} card
             {poolSize === 1 ? '' : 's'}
           </Text>
+          {counts && !focusRun ? (
+            <Text
+              style={styles.queueCounts}
+              accessibilityLabel={`${counts.learning} learning, ${counts.waiting} waiting, ${counts.learned} learned`}
+            >
+              {counts.learning} learning · {counts.waiting} waiting · {counts.learned} learned
+              {counts.due > 0 ? ` (${counts.due} to review)` : ''}
+            </Text>
+          ) : null}
           {!focusRun && hardIds.length > 0 ? (
             <PressableScale
               onPress={reviewHardWords}
@@ -405,6 +415,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemi,
     fontSize: 14,
     color: colors.orangeDeep,
+  },
+  queueCounts: {
+    textAlign: 'center',
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.slate,
   },
   poolHint: {
     alignSelf: 'center',

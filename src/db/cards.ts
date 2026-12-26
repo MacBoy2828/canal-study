@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { recordLearningAnswer } from './learning';
 import { insertReview, type ReviewInput } from './reviews';
 import type { Flashcard, NewFlashcard } from './types';
 
@@ -127,11 +128,12 @@ export async function updateCard(
 
 export async function deleteCard(db: SQLiteDatabase, id: string): Promise<void> {
   await db.runAsync(`DELETE FROM cards WHERE id = ?`, id);
+  await db.runAsync(`DELETE FROM card_progress WHERE card_id = ?`, id);
 }
 
 /**
- * Records one answer. With `review`, the answer is also saved to the study
- * history, in the same transaction as the card's counters.
+ * Records one answer: the card's counters, its place in the learning group
+ * and, with `review`, the study history, all in one transaction.
  */
 export async function gradeCard(
   db: SQLiteDatabase,
@@ -162,6 +164,7 @@ export async function gradeCard(
       updatedAt,
       id
     );
+    await recordLearningAnswer(db, existing.deckId, id, correct, updatedAt);
     if (review) {
       await insertReview(db, {
         ...review,
@@ -174,8 +177,7 @@ export async function gradeCard(
     }
   };
 
-  if (review) await db.withTransactionAsync(write);
-  else await write();
+  await db.withTransactionAsync(write);
 
   return {
     ...existing,
@@ -197,6 +199,8 @@ export async function restoreCard(
     Date.now(),
     id
   );
+  // Restored cards start over: they wait for a place in the learning group.
+  await db.runAsync(`DELETE FROM card_progress WHERE card_id = ?`, id);
 }
 
 /**

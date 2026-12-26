@@ -56,6 +56,7 @@ On Android you may also need to allow **Alarms & reminders** (exact alarms) so t
 ## Tips
 
 - Switch language pairs with the chips at the top of Study / Add / Cards / Archive.
+- **Learning group:** Study works on a group of cards from each pair (Settings → Learning group: 10%, 25% or 50% of the pair's cards, at least 20). A card you get wrong comes back after about 5–8 other cards, then after about 15–20 once you get it right. Three right answers in a row make it *learned*: it leaves the group, the next waiting card takes its place, and it comes back for review after about 3, 7, 16, then 35 days. The Study screen shows how many cards are learning, waiting and learned.
 - **Archive after correct answers** is how many times you must answer a card correctly before it goes to the Archive (all pairs). Cards you keep getting wrong stay in Study. Raising the number can bring some archived cards back; lowering it archives cards that already reach it.
 - Manual **Restore** in Archive resets that card’s counters.
 

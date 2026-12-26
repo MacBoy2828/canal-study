@@ -90,5 +90,6 @@ export async function updateDeck(
 
 export async function deleteDeck(db: SQLiteDatabase, id: string): Promise<void> {
   await db.runAsync(`DELETE FROM cards WHERE deck_id = ?`, id);
+  await db.runAsync(`DELETE FROM card_progress WHERE deck_id = ?`, id);
   await db.runAsync(`DELETE FROM decks WHERE id = ?`, id);
 }

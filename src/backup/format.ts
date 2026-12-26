@@ -5,7 +5,9 @@
  *
  * - JSON: a full backup. Every language pair with all of its cards,
  *   including archived ones, their counters and dates, and the answer
- *   history (optional, so older app versions can still read the cards).
+ *   history and each card's place in the learning group (both optional,
+ *   so older app versions can still read the cards, and older backups
+ *   still import).
  * - CSV: one pair's words as `source,translation,example` rows.
  */
 
@@ -29,6 +31,18 @@ export type BackupReview = {
   archived: boolean;
 };
 
+/** A card's place in the learning group; absent = waiting. */
+export type BackupLearning = {
+  stage: 'learning' | 'learned';
+  streak: number;
+  /** Learning: answers in the pair until it is asked again; null = not asked yet. */
+  dueIn: number | null;
+  /** Learned: review interval index. */
+  level: number;
+  /** Learned: when the review is due (ms since 1970). */
+  dueAt: number | null;
+};
+
 export type BackupCard = {
   sourceText: string;
   destinationText: string;
@@ -38,6 +52,7 @@ export type BackupCard = {
   status: 'active' | 'archived';
   createdAt: number;
   updatedAt: number;
+  learning?: BackupLearning;
 };
 
 export type BackupDeck = {
@@ -67,6 +82,7 @@ export type ImportCard = {
   status?: 'active' | 'archived';
   createdAt?: number;
   updatedAt?: number;
+  learning?: BackupLearning;
 };
 
 export class ImportFormatError extends Error {}
@@ -116,6 +132,24 @@ function asTime(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : undefined;
+}
+
+const MAX_REVIEW_LEVEL = 3;
+
+/** A card's learning state from a file, or undefined (waiting) when unusable. */
+export function parseLearning(raw: unknown): BackupLearning | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.stage !== 'learning' && r.stage !== 'learned') return undefined;
+  const level = Math.min(asCount(r.level), MAX_REVIEW_LEVEL);
+  if (r.stage === 'learned') {
+    return { stage: 'learned', streak: asCount(r.streak), dueIn: null, level, dueAt: asTime(r.dueAt) ?? 0 };
+  }
+  const dueIn =
+    typeof r.dueIn === 'number' && Number.isFinite(r.dueIn)
+      ? Math.max(0, Math.min(1000, Math.floor(r.dueIn)))
+      : null;
+  return { stage: 'learning', streak: Math.min(asCount(r.streak), 2), dueIn, level: 0, dueAt: null };
 }
 
 export type ParsedBackup = {
@@ -247,6 +281,7 @@ export function parseBackup(text: string): ParsedBackup {
         status: card.status === 'archived' ? 'archived' : 'active',
         createdAt: asTime(card.createdAt),
         updatedAt: asTime(card.updatedAt),
+        ...(parseLearning(card.learning) ? { learning: parseLearning(card.learning) } : {}),
       });
     }
     decks.push({ sourceLanguage, destinationLanguage, cards, history: history.history });
